@@ -146,10 +146,10 @@ export default function Home() {
                   {isOpenNow(dir.hours, m.id) ? <span className="pill">Open now</span> : <span className="pill grey">Closed now</span>}
                 </div>
                 <p className="small muted" style={{ margin: '.25rem 0' }}>{m.city}, {m.state}{dist != null && ` · ${dist.toFixed(0)} mi away`}</p>
-                <Stars value={r?.avg ?? null} count={r?.count} />
+                <div><Stars value={r?.avg ?? null} count={r?.count} /></div>
                 {m.status === 'unclaimed' && <p className="small muted">Unclaimed listing. Is this your Market? <Link to={`/market/${m.id}`}>Claim it</Link></p>}
                 {hits.length > 0 && <p className="small" style={{ marginTop: '.4rem' }}>Matching booths: {hits.map((s) => s.name).join(', ')}</p>}
-                <button className={inRoute(m.id) ? 'secondary' : ''} style={{ marginTop: '.5rem' }}
+                <button className={inRoute(m.id) ? 'secondary' : ''} style={{ marginTop: '.6rem', width: '100%' }}
                   onClick={() => toggleRouteStop({ kind: 'market', id: m.id, name: m.name, lat: m.lat, lng: m.lng, city: m.city })}>
                   {inRoute(m.id) ? '✓ In my route' : 'Add to route'}
                 </button>
