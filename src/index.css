@@ -24,6 +24,8 @@ img { max-width: 100%; }
 .brand-tag { font-size: .72rem; color: var(--muted); }
 .nav { display: flex; gap: .25rem; flex-wrap: wrap; margin-left: auto; }
 .nav a { text-decoration: none; padding: .45rem .7rem; border-radius: 999px; color: var(--ink); font-weight: 500; font-size: .95rem; min-height: 40px; display: inline-flex; align-items: center; gap: .35rem; }
+.nav-signout { background: none; border: 1px solid var(--line, #d9d4c7); padding: .45rem .8rem; border-radius: 999px; color: var(--coral, #E8573F); font-weight: 600; font-size: .95rem; min-height: 40px; cursor: pointer; }
+.nav-signout:hover { background: #fdeae6; }
 .nav a.active, .nav a:hover { background: var(--teal-soft); color: var(--teal-dark); }
 .badge { background: var(--coral); color: #fff; border-radius: 999px; font-size: .72rem; padding: 0 .45rem; font-weight: 700; }
 main { max-width: 1120px; margin: 0 auto; padding: 1.25rem 1rem 4rem; }

@@ -1,7 +1,7 @@
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { LogoMark } from './components/ui'
 import { useApp } from './lib/state'
-import { isConfigured } from './lib/supabase'
+import { isConfigured, supabase } from './lib/supabase'
 import Home from './pages/Home'
 import MarketPage from './pages/MarketPage'
 import StorefrontPage from './pages/StorefrontPage'
@@ -20,6 +20,11 @@ import Help from './pages/Help'
 
 export default function App() {
   const { session, profile, unread, route } = useApp()
+  const navigate = useNavigate()
+  async function signOut() {
+    await supabase.auth.signOut()
+    navigate('/account')
+  }
   return (
     <>
       <header className="topbar no-print">
@@ -41,6 +46,7 @@ export default function App() {
             {session && <NavLink to="/owner/storefront">My Storefront</NavLink>}
             {profile?.is_admin && <NavLink to="/admin">Admin</NavLink>}
             <NavLink to="/account">{session ? 'Account' : 'Sign in'}</NavLink>
+            {session && <button type="button" className="nav-signout" onClick={signOut}>Sign out</button>}
           </nav>
         </div>
       </header>
