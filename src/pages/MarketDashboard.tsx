@@ -1,0 +1,218 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import MapView from '../components/MapView'
+import Subscribe from '../components/Subscribe'
+import { Msg } from '../components/ui'
+import { PILOT_STATES } from '../lib/config'
+import { useApp } from '../lib/state'
+import { errText, supabase, type Hours, type Market, type Storefront } from '../lib/supabase'
+import { DAYS, shortDate } from '../lib/util'
+
+type Code = { code: string; created_at: string; expires_at: string; used_at: string | null }
+type Private = { storefront_id: string; first_name: string | null; last_name: string | null; email: string | null; phone: string | null; sales_tax_number: string | null; ein: string | null }
+
+export default function MarketDashboard() {
+  const { session, dir } = useApp()
+  const [markets, setMarkets] = useState<Market[]>([])
+  const [selId, setSelId] = useState<string>('')
+  const [loaded, setLoaded] = useState(false)
+
+  const load = useCallback(async () => {
+    if (!session) return
+    const { data } = await supabase.from('markets').select('*').eq('owner_id', session.user.id).order('name')
+    setMarkets((data ?? []) as Market[]); setLoaded(true)
+    if (data?.length && !selId) setSelId(data[0].id)
+  }, [session, selId])
+  useEffect(() => { void load() }, [load])
+
+  if (!session) return <p><Link to="/account">Sign in</Link> to manage a Market.</p>
+  if (!loaded) return <p className="muted">Loading…</p>
+  const m = markets.find((x) => x.id === selId)
+
+  return (
+    <div className="stack">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h1 style={{ margin: 0 }}>My Market</h1>
+        {markets.length > 1 && (
+          <select aria-label="Choose Market" value={selId} onChange={(e) => setSelId(e.target.value)}>
+            {markets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        )}
+      </div>
+      {m ? <MarketManager key={m.id} m={m} onChange={async () => { await load(); await dir.reload() }} />
+        : <RegisterMarket onDone={async (id) => { setSelId(id); await load(); await dir.reload() }} />}
+    </div>
+  )
+}
+
+function RegisterMarket({ onDone }: { onDone: (id: string) => void }) {
+  const { session } = useApp()
+  const [f, setF] = useState({ name: '', street: '', city: '', state: 'MO', zip: '', phone: '', email: '', website: '' })
+  const [pos, setPos] = useState<{ lat: number; lng: number } | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setErr(null)
+    if (!PILOT_STATES.includes(f.state.toUpperCase())) { setErr('We are only in the Four-State pilot area for now. Join the waitlist on the Help page.'); return }
+    if (!pos) { setErr('Tap the map to place your Market’s pin.'); return }
+    const { data, error } = await supabase.from('markets').insert({ ...f, state: f.state.toUpperCase(), lat: pos.lat, lng: pos.lng, owner_id: session!.user.id, status: 'pending' }).select('id').single()
+    if (error) { setErr(errText(error)); return }
+    onDone(data.id)
+  }
+  const fld = (k: keyof typeof f, l: string, req = false) => <label>{l}<input required={req} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
+  return (
+    <form className="card stack" onSubmit={submit}>
+      <h2>Register your Market</h2>
+      <p className="small muted">Already on the map? Find it on <Link to="/">Explore</Link> and choose <strong>Claim it</strong> instead. New Markets are reviewed by our team before they go live.</p>
+      <div className="form-grid">{fld('name', 'Market name', true)}{fld('street', 'Street address', true)}{fld('city', 'City', true)}{fld('state', 'State', true)}{fld('zip', 'Zip', true)}{fld('phone', 'Phone')}{fld('email', 'Email')}{fld('website', 'Website')}</div>
+      <p className="small">Tap the map to place your pin{pos ? `: ${pos.lat.toFixed(4)}, ${pos.lng.toFixed(4)}` : ''}.</p>
+      <MapView pins={pos ? [{ id: 'new', ...pos, kind: 'market' }] : []} onPick={(lat, lng) => setPos({ lat, lng })} height={300} />
+      <button type="submit">Submit for approval</button>
+      <Msg text={err} kind="error" />
+    </form>
+  )
+}
+
+function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<void> }) {
+  const { session } = useApp()
+  const [tab, setTab] = useState('overview')
+  const [f, setF] = useState(m)
+  const [hours, setHours] = useState<Hours[]>([])
+  const [codes, setCodes] = useState<Code[]>([])
+  const [booths, setBooths] = useState<Storefront[]>([])
+  const [priv, setPriv] = useState<Private[]>([])
+  const [stats, setStats] = useState<Record<string, number | null>>({})
+  const [pin, setPin] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+
+  const loadAll = useCallback(async () => {
+    const [h, c, b, p, s] = await Promise.all([
+      supabase.from('market_hours').select('*').eq('market_id', m.id),
+      supabase.from('permission_codes').select('*').eq('market_id', m.id).order('created_at', { ascending: false }),
+      supabase.from('storefronts').select('*').eq('market_id', m.id).order('booth_number'),
+      supabase.from('storefront_private').select('*'),
+      supabase.rpc('market_stats', { p_market_id: m.id }),
+    ])
+    const base = (h.data ?? []) as Hours[]
+    setHours(DAYS.map((_, d) => base.find((x) => x.day === d) ?? { market_id: m.id, day: d, open_time: '09:00', close_time: '17:00', closed: false }))
+    setCodes((c.data ?? []) as Code[]); setBooths((b.data ?? []) as Storefront[]); setPriv((p.data ?? []) as Private[]); setStats(s.data ?? {})
+  }, [m.id])
+  useEffect(() => { void loadAll() }, [loadAll])
+
+  const ok = (t: string) => { setErr(null); setMsg(t) }
+  const fail = (e: unknown) => { setMsg(null); setErr(errText(e)) }
+
+  async function saveProfile(e: FormEvent) {
+    e.preventDefault()
+    const { name, street, city, state, zip, website, email, phone, sq_ft, vendor_count, photo_url, allow_vendor_sales } = f
+    const { error } = await supabase.from('markets').update({ name, street, city, state, zip, website, email, phone, sq_ft, vendor_count, photo_url, allow_vendor_sales }).eq('id', m.id)
+    if (error) fail(error); else { ok('Saved.'); await onChange() }
+  }
+  async function saveHours() {
+    const rows = hours.map((h) => ({ ...h, open_time: h.closed ? null : h.open_time, close_time: h.closed ? null : h.close_time }))
+    const { error } = await supabase.from('market_hours').upsert(rows)
+    if (error) fail(error); else ok('Hours saved.')
+  }
+  async function newCode() {
+    const { data, error } = await supabase.rpc('create_permission_code', { p_market_id: m.id })
+    if (error) fail(error); else { ok(`New code: ${data}. Give it to one vendor; it works once and expires in 14 days.`); await loadAll() }
+  }
+  async function savePin() {
+    const { error } = await supabase.rpc('set_staff_pin', { p_market_id: m.id, p_pin: pin })
+    if (error) fail(error); else { ok('Staff PIN updated. Clerks use it on the redemption page.'); setPin('') }
+  }
+  async function remove(s: Storefront) {
+    if (!confirm(`Remove ${s.name} from ${m.name}?`)) return
+    const { error } = await supabase.rpc('remove_storefront', { p_storefront_id: s.id })
+    if (error) fail(error); else { ok(`${s.name} was removed.`); await loadAll(); await onChange() }
+  }
+
+  const fld = (k: keyof Market, l: string, type = 'text') => (
+    <label>{l}<input type={type} value={(f[k] as string | number | null) ?? ''} onChange={(e) => setF({ ...f, [k]: type === 'number' ? (e.target.value ? Number(e.target.value) : null) : e.target.value })} /></label>
+  )
+  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['hours', 'Hours'], ['vendors', 'Storefronts'], ['settings', 'Settings & PIN'], ['billing', 'Subscription']]
+
+  return (
+    <div className="card">
+      <h2>{m.name}</h2>
+      {m.status === 'pending' && <Msg kind="warn" text="Waiting for admin approval. You can set everything up now; shoppers will see your Market once it's approved." />}
+      <div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div style={{ marginBottom: '1rem' }}><Msg text={msg} /><Msg text={err} kind="error" /></div>
+
+      {tab === 'overview' && (
+        <div className="stack">
+          <div className="grid">
+            {[['Active Storefronts', stats.storefronts], ['Reviews', stats.reviews], ['Average stars', stats.avg_stars], ['QR scans', stats.scans], ['News sign-ups', stats.signups], ['Coupons issued', stats.coupons_issued], ['Coupons redeemed', stats.coupons_redeemed]]
+              .map(([l, v]) => <div key={l as string} className="card"><div className="small muted">{l}</div><div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--teal)' }}>{v ?? 0}</div></div>)}
+          </div>
+          <div className="row">
+            <Link className="btn" to={`/print/market/${m.id}`}>Print QR Code</Link>
+            <Link className="btn secondary" to={`/market/${m.id}`}>View public page</Link>
+          </div>
+        </div>
+      )}
+
+      {tab === 'profile' && (
+        <form className="stack" onSubmit={saveProfile}>
+          <div className="form-grid">{fld('name', 'Market name')}{fld('street', 'Street')}{fld('city', 'City')}{fld('state', 'State')}{fld('zip', 'Zip')}{fld('website', 'Website')}{fld('email', 'Email')}{fld('phone', 'Phone')}{fld('sq_ft', 'Square footage', 'number')}{fld('vendor_count', 'Number of vendors', 'number')}{fld('photo_url', 'Storefront photo link (recommended)')}</div>
+          <button type="submit">Save profile</button>
+        </form>
+      )}
+
+      {tab === 'hours' && (
+        <div className="stack">
+          <div className="table-wrap"><table>
+            <thead><tr><th>Day</th><th>Open</th><th>Close</th><th>Closed all day</th></tr></thead>
+            <tbody>{hours.map((h, i) => (
+              <tr key={h.day}>
+                <td>{DAYS[h.day]}</td>
+                <td><input type="time" aria-label={`${DAYS[h.day]} open`} disabled={h.closed} value={h.open_time?.slice(0, 5) ?? ''} onChange={(e) => setHours(hours.map((x, j) => j === i ? { ...x, open_time: e.target.value } : x))} /></td>
+                <td><input type="time" aria-label={`${DAYS[h.day]} close`} disabled={h.closed} value={h.close_time?.slice(0, 5) ?? ''} onChange={(e) => setHours(hours.map((x, j) => j === i ? { ...x, close_time: e.target.value } : x))} /></td>
+                <td><input type="checkbox" aria-label={`${DAYS[h.day]} closed`} checked={h.closed} onChange={(e) => setHours(hours.map((x, j) => j === i ? { ...x, closed: e.target.checked } : x))} /></td>
+              </tr>))}</tbody>
+          </table></div>
+          <button onClick={saveHours}>Save hours</button>
+        </div>
+      )}
+
+      {tab === 'vendors' && (
+        <div className="stack">
+          <div className="row"><button onClick={newCode}>Create permission code</button><span className="small muted">One code per vendor. Works once, expires in 14 days.</span></div>
+          {codes.length > 0 && (
+            <div className="table-wrap"><table><thead><tr><th>Code</th><th>Created</th><th>Status</th></tr></thead>
+              <tbody>{codes.slice(0, 10).map((c) => (
+                <tr key={c.code}><td className="serial">{c.code}</td><td>{shortDate(c.created_at)}</td>
+                  <td>{c.used_at ? `Used ${shortDate(c.used_at)}` : new Date(c.expires_at) < new Date() ? 'Expired' : `Open until ${shortDate(c.expires_at)}`}</td></tr>))}</tbody></table></div>
+          )}
+          <h3>Storefronts ({booths.filter((b) => b.status === 'active').length})</h3>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Booth</th><th>Storefront</th><th>Owner (private)</th><th>Tax # / EIN (private)</th><th></th></tr></thead>
+            <tbody>{booths.filter((b) => b.status === 'active').map((b) => {
+              const p = priv.find((x) => x.storefront_id === b.id)
+              return (
+                <tr key={b.id}><td>{b.booth_number}</td><td><Link to={`/storefront/${b.id}`}>{b.name}</Link></td>
+                  <td className="small">{p ? <>{p.first_name} {p.last_name}<br />{p.email}<br />{p.phone}</> : <span className="muted">Not on file</span>}</td>
+                  <td className="small">{p?.sales_tax_number ?? '—'} / {p?.ein ?? '—'}</td>
+                  <td><button className="ghost" onClick={() => remove(b)}>Remove</button></td></tr>)
+            })}</tbody>
+          </table></div>
+        </div>
+      )}
+
+      {tab === 'settings' && (
+        <div className="stack">
+          <label className="inline"><input type="checkbox" checked={f.allow_vendor_sales} onChange={(e) => setF({ ...f, allow_vendor_sales: e.target.checked })} />
+            <span><strong>Allow vendor sales.</strong> Storefronts can post certified sales flyers, review discounts and sign-up rewards.</span></label>
+          <button onClick={saveProfile as unknown as () => void}>Save setting</button>
+          <hr className="hr" />
+          <h3>Staff PIN for coupon redemption</h3>
+          <p className="small muted">Clerks enter this PIN on the redemption page (link at the bottom of every page). 4 to 8 digits.</p>
+          <div className="row"><input type="password" inputMode="numeric" aria-label="New staff PIN" value={pin} onChange={(e) => setPin(e.target.value)} /><button onClick={savePin} disabled={!pin}>Set PIN</button></div>
+          <p className="small muted">Staff logins with their own accounts are planned; for the prototype the PIN covers clerks.</p>
+        </div>
+      )}
+
+      {tab === 'billing' && <Subscribe kind="market" email={session?.user.email} refId={m.id} />}
+    </div>
+  )
+}

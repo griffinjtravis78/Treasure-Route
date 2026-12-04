@@ -1,0 +1,299 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { Msg } from '../components/ui'
+import { useApp } from '../lib/state'
+import { errText, supabase, type Game } from '../lib/supabase'
+import { shortDate } from '../lib/util'
+
+type Hint = { id: string; game_id: string; release_at: string; text: string }
+type LogRow = { id: string; action: string; reason: string | null; details: Record<string, unknown>; created_at: string }
+type MsgRow = { id: string; audience: string; audience_detail: string | null; channels: string[]; title: string; body: string; sent_at: string; recipient_count: number }
+type Review = { id: string; market_id: string | null; storefront_id: string | null; stars: number; hidden: boolean; updated_at: string }
+type Wait = { id: string; market_name: string; city: string | null; state: string | null; email: string; created_at: string }
+
+export default function Admin() {
+  const { profile } = useApp()
+  const [tab, setTab] = useState('games')
+  if (!profile) return <p><Link to="/account">Sign in</Link> as an admin.</p>
+  if (!profile.is_admin) return <p>Admins only.</p>
+  const TABS = [['games', 'Games & overrides'], ['messages', 'Bulk messages'], ['markets', 'Markets'], ['stops', 'Stops Along the Way'], ['reviews', 'Moderation'], ['log', 'Activity log']]
+  return (
+    <div className="stack">
+      <h1>Company admin</h1>
+      <div className="tabs">{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      {tab === 'games' && <GamesAdmin />}
+      {tab === 'messages' && <MessagesAdmin />}
+      {tab === 'markets' && <MarketsAdmin />}
+      {tab === 'stops' && <StopsAdmin />}
+      {tab === 'reviews' && <ReviewsAdmin />}
+      {tab === 'log' && <LogAdmin />}
+    </div>
+  )
+}
+
+const toLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+const nextSaturday = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return d }
+
+function GamesAdmin() {
+  const { dir } = useApp()
+  const [games, setGames] = useState<Game[]>([])
+  const [hints, setHints] = useState<Hint[]>([])
+  const [secrets, setSecrets] = useState<Record<string, { storefront: string; booth: string; market: string } | null>>({})
+  const sat = nextSaturday()
+  const [g, setG] = useState({ type: 'treasure_hunt', date: sat.toISOString().slice(0, 10), start: toLocalInput(new Date(sat.setHours(9, 0, 0, 0))), end: toLocalInput(new Date(sat.setHours(16, 0, 0, 0))), prize: '', loc: true, pick: '' })
+  const [hint, setHint] = useState({ game: '', text: '', at: '', cats: [] as number[] })
+  const [matchCount, setMatchCount] = useState<number | null>(null)
+  const [reason, setReason] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const ok = (t: string) => { setErr(null); setMsg(t) }
+  const fail = (e: unknown) => { setMsg(null); setErr(errText(e)) }
+
+  const load = useCallback(async () => {
+    const [a, b] = await Promise.all([
+      supabase.from('games').select('*').order('game_date', { ascending: false }).limit(20),
+      supabase.from('game_hints').select('*').order('release_at'),
+    ])
+    setGames((a.data ?? []) as Game[]); setHints((b.data ?? []) as Hint[])
+  }, [])
+  useEffect(() => { void load() }, [load])
+
+  async function create(e: FormEvent) {
+    e.preventDefault()
+    const { error } = await supabase.rpc('admin_create_game', { p_type: g.type, p_date: g.date, p_start: new Date(g.start).toISOString(), p_end: new Date(g.end).toISOString(), p_prize: g.prize, p_require_location: g.loc, p_storefront_id: g.pick || null })
+    if (error) fail(error); else { ok(g.pick ? 'Game scheduled with your chosen booth.' : 'Game scheduled. The randomizer picked a booth at a Market open that day.'); await load() }
+  }
+  async function act(game: Game, action: string, extra: Record<string, unknown> = {}) {
+    if (['cancel', 'void_win'].includes(action) && !confirm(`Are you sure? This will ${action === 'cancel' ? 'cancel the game' : 'void the win, expire the prize and redraw'}.`)) return
+    const { error } = await supabase.rpc('admin_game_action', { p_game_id: game.id, p_action: action, p_reason: reason || null, ...extra })
+    if (error) fail(error); else { ok(`Done: ${action.replace('_', ' ')}. Logged.`); setReason(''); await load(); setSecrets((s) => ({ ...s, [game.id]: undefined as never })) }
+  }
+  async function reveal(game: Game) {
+    const { data, error } = await supabase.rpc('admin_game_secret', { p_game_id: game.id })
+    if (error) fail(error); else setSecrets((s) => ({ ...s, [game.id]: data }))
+  }
+  async function addHint(e: FormEvent) {
+    e.preventDefault()
+    const { error } = await supabase.from('game_hints').insert({ game_id: hint.game, text: hint.text, release_at: hint.at ? new Date(hint.at).toISOString() : new Date().toISOString() })
+    if (error) fail(error); else { ok('Hint saved.'); setHint({ ...hint, text: '', at: '' }); await load() }
+  }
+  async function checkMatch(ids: number[]) {
+    setHint((h) => ({ ...h, cats: ids }))
+    if (!ids.length) { setMatchCount(null); return }
+    const { data } = await supabase.rpc('admin_hint_match_count', { p_category_ids: ids }); setMatchCount(data as number)
+  }
+  async function releaseNow(id: string) {
+    const { error } = await supabase.rpc('admin_release_hint_now', { p_hint_id: id })
+    if (error) fail(error); else { ok('Hint released.'); await load() }
+  }
+
+  const open = games.filter((x) => !['completed', 'cancelled'].includes(x.status))
+  const sfName = (id: string | null) => { const s = dir.storefronts.find((x) => x.id === id); return s ? `${s.name} (Booth ${s.booth_number})` : '' }
+  const fmt = (s: string | null) => (s ? new Date(s).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
+
+  return (
+    <div className="stack">
+      <Msg text={msg} /><Msg text={err} kind="error" />
+      <div className="card stack">
+        <h2>Games</h2>
+        <label>Reason for override (saved to the log)<input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Storm warning in Joplin" /></label>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Date</th><th>Game</th><th>Status</th><th>Window</th><th>Prize / winner</th><th>Overrides</th></tr></thead>
+          <tbody>{games.map((x) => (
+            <tr key={x.id}>
+              <td>{shortDate(x.game_date + 'T12:00')}</td><td>{x.game_type.replace(/_/g, ' ')}</td>
+              <td><span className={`pill ${x.status === 'live' ? 'coral' : 'grey'}`}>{x.status}</span>{!x.require_location && <div className="small muted">location check off</div>}</td>
+              <td className="small">{fmt(x.window_start)} – {fmt(x.window_end)}</td>
+              <td className="small">{x.prize_title}{x.winner_found_at && <div><strong>Won</strong> {fmt(x.winner_found_at)} at {sfName(x.winner_storefront_id)}</div>}
+                {secrets[x.id] && <div className="notice small" style={{ marginTop: 4 }}>Answer: {secrets[x.id]!.storefront}, Booth {secrets[x.id]!.booth}, {secrets[x.id]!.market}</div>}</td>
+              <td><div className="row" style={{ gap: '.25rem' }}>
+                {x.status === 'scheduled' && <button className="ghost" onClick={() => act(x, 'go_live')}>Go live</button>}
+                {x.status === 'live' && <button className="ghost" onClick={() => act(x, 'pause')}>Pause</button>}
+                {x.status === 'paused' && <button className="ghost" onClick={() => act(x, 'resume')}>Resume</button>}
+                {!['completed', 'cancelled'].includes(x.status) && <>
+                  <button className="ghost" onClick={() => act(x, 'extend', { p_minutes: 30 })}>+30 min</button>
+                  <button className="ghost" onClick={() => act(x, 'redraw')}>Redraw booth</button>
+                  <button className="ghost" onClick={() => act(x, 'complete')}>End</button>
+                  <button className="ghost" onClick={() => act(x, 'cancel')}>Cancel</button></>}
+                {x.winner_user_id && <button className="ghost" onClick={() => act(x, 'void_win')}>Void win</button>}
+                <button className="ghost" onClick={() => reveal(x)}>Reveal answer</button>
+              </div></td>
+            </tr>))}</tbody>
+        </table></div>
+      </div>
+
+      <div className="split">
+        <form className="main-col card stack" onSubmit={create}>
+          <h3>Schedule a game</h3>
+          <div className="form-grid">
+            <label>Game<select value={g.type} onChange={(e) => setG({ ...g, type: e.target.value })}>
+              <option value="treasure_hunt">Treasure Hunt</option><option value="booth_bingo">Booth Bingo (coming soon)</option>
+              <option value="passport">Passport (coming soon)</option><option value="treasure_route_rally">Treasure Route Rally (Phase 2)</option></select></label>
+            <label>Saturday<input type="date" value={g.date} onChange={(e) => setG({ ...g, date: e.target.value })} /></label>
+            <label>Window opens<input type="datetime-local" value={g.start} onChange={(e) => setG({ ...g, start: e.target.value })} /></label>
+            <label>Window closes<input type="datetime-local" value={g.end} onChange={(e) => setG({ ...g, end: e.target.value })} /></label>
+          </div>
+          <label>Prize<input required value={g.prize} onChange={(e) => setG({ ...g, prize: e.target.value })} placeholder="$25 gift certificate from …" /></label>
+          <label>Winning booth<select value={g.pick} onChange={(e) => setG({ ...g, pick: e.target.value })}>
+            <option value="">Randomizer picks (recommended)</option>
+            {dir.storefronts.map((s) => <option key={s.id} value={s.id}>{s.name}, Booth {s.booth_number} · {dir.markets.find((m) => m.id === s.market_id)?.name}</option>)}
+          </select></label>
+          <label className="inline"><input type="checkbox" checked={g.loc} onChange={(e) => setG({ ...g, loc: e.target.checked })} /> Require shoppers to be at the Market (location check)</label>
+          <button type="submit">Schedule</button>
+        </form>
+
+        <form className="side-col card stack" onSubmit={addHint}>
+          <h3>Hints</h3>
+          <label>Game<select required value={hint.game} onChange={(e) => setHint({ ...hint, game: e.target.value })}>
+            <option value="">Choose…</option>{open.map((x) => <option key={x.id} value={x.id}>{x.game_date} · {x.game_type.replace(/_/g, ' ')}</option>)}</select></label>
+          <label>Hint text<textarea required value={hint.text} onChange={(e) => setHint({ ...hint, text: e.target.value })} placeholder="Describe items or a vibe, never a city, Market or booth." /></label>
+          <label>Release at (blank = now)<input type="datetime-local" value={hint.at} onChange={(e) => setHint({ ...hint, at: e.target.value })} /></label>
+          <label>Vagueness check: which categories could this hint point to?
+            <select multiple size={5} value={hint.cats.map(String)} onChange={(e) => checkMatch([...e.target.selectedOptions].map((o) => Number(o.value)))}>
+              {dir.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          {matchCount != null && <Msg kind={matchCount < 5 ? 'warn' : 'info'} text={`Matches booths at ${matchCount} Market${matchCount === 1 ? '' : 's'}.${matchCount < 5 ? ' Too specific: it could send everyone to one place.' : ' Vague enough.'}`} />}
+          <button type="submit">Save hint</button>
+          <ul className="small">{hints.filter((h) => open.some((x) => x.id === h.game_id)).map((h) => (
+            <li key={h.id}>{h.text} <span className="muted">({new Date(h.release_at) <= new Date() ? 'released' : `releases ${fmt(h.release_at)}`})</span>
+              {new Date(h.release_at) > new Date() && <button type="button" className="ghost" onClick={() => releaseNow(h.id)}>Release now</button>}</li>))}</ul>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+function MessagesAdmin() {
+  const { dir } = useApp()
+  const [f, setF] = useState({ audience: 'all_shoppers', detail: '', title: '', body: '', push: true, email: true })
+  const [history, setHistory] = useState<MsgRow[]>([])
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const load = useCallback(async () => {
+    const { data } = await supabase.from('messages').select('*').order('created_at', { ascending: false }).limit(50); setHistory((data ?? []) as MsgRow[])
+  }, [])
+  useEffect(() => { void load() }, [load])
+  const AUD: Record<string, string> = { all_shoppers: 'All shoppers who opted in', city: 'Shoppers in a home city', market_followers: 'Followers of one Market', market_owners: 'All Market owners', storefront_owners: 'All Storefront owners' }
+
+  async function send(e: FormEvent) {
+    e.preventDefault()
+    if (!confirm(`Send "${f.title}" to: ${AUD[f.audience]}${f.detail ? ` (${f.detail})` : ''}?`)) return
+    const channels = [f.push && 'push', f.email && 'email'].filter(Boolean)
+    const { data, error } = await supabase.rpc('admin_send_message', { p_audience: f.audience, p_title: f.title, p_body: f.body, p_detail: f.detail || null, p_channels: channels })
+    if (error) { setMsg(null); setErr(errText(error)); return }
+    setErr(null); setMsg(`Sent to ${data} people.`); setF({ ...f, title: '', body: '' }); await load()
+  }
+  return (
+    <div className="split">
+      <form className="main-col card stack" onSubmit={send}>
+        <h2>Send a bulk message</h2>
+        <label>Audience<select value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value, detail: '' })}>
+          {Object.entries(AUD).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        {f.audience === 'city' && <label>Home city<input required value={f.detail} onChange={(e) => setF({ ...f, detail: e.target.value })} /></label>}
+        {f.audience === 'market_followers' && <label>Market<select required value={f.detail} onChange={(e) => setF({ ...f, detail: e.target.value })}>
+          <option value="">Choose…</option>{dir.markets.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
+        <label>Title<input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
+        <label>Message<textarea required value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></label>
+        <div className="row">
+          <label className="inline"><input type="checkbox" checked={f.push} onChange={(e) => setF({ ...f, push: e.target.checked })} /> Push</label>
+          <label className="inline"><input type="checkbox" checked={f.email} onChange={(e) => setF({ ...f, email: e.target.checked })} /> Email</label>
+          <label className="inline"><input type="checkbox" disabled /> Text (Phase 2)</label>
+        </div>
+        <p className="small muted">Only people who opted in receive messages, and every email includes an unsubscribe link. In the prototype, messages arrive in each person's Inbox.</p>
+        <button type="submit" className="coral">Send</button>
+        <Msg text={msg} /><Msg text={err} kind="error" />
+      </form>
+      <div className="side-col card">
+        <h3>History</h3>
+        {history.length === 0 && <p className="muted small">Nothing sent yet.</p>}
+        {history.map((h) => <div key={h.id} style={{ marginBottom: '.75rem' }}><strong>{h.title}</strong><div className="small muted">{AUD[h.audience] ?? h.audience} · {h.recipient_count} people · {shortDate(h.sent_at)}</div></div>)}
+      </div>
+    </div>
+  )
+}
+
+function MarketsAdmin() {
+  const { dir } = useApp()
+  const [wait, setWait] = useState<Wait[]>([])
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => { supabase.from('market_waitlist').select('*').order('created_at', { ascending: false }).then(({ data }) => setWait((data ?? []) as Wait[])) }, [])
+  async function setStatus(id: string, status: string) {
+    const reason = status === 'suspended' ? prompt('Reason for suspending?') ?? '' : ''
+    const { error } = await supabase.rpc('admin_set_market_status', { p_market_id: id, p_status: status, p_reason: reason || null })
+    if (error) setErr(errText(error)); else await dir.reload()
+  }
+  const order = { pending: 0, unclaimed: 1, approved: 2, suspended: 3 }
+  return (
+    <div className="stack">
+      <Msg text={err} kind="error" />
+      <div className="card table-wrap"><table>
+        <thead><tr><th>Market</th><th>City</th><th>Status</th><th>Vendor sales</th><th></th></tr></thead>
+        <tbody>{[...dir.markets].sort((a, b) => order[a.status] - order[b.status]).map((m) => (
+          <tr key={m.id}><td><Link to={`/market/${m.id}`}>{m.name}</Link></td><td>{m.city}, {m.state}</td>
+            <td><span className={`pill ${m.status === 'pending' ? 'coral' : 'grey'}`}>{m.status}</span></td><td>{m.allow_vendor_sales ? 'Allowed' : 'Off'}</td>
+            <td className="row" style={{ gap: '.25rem' }}>
+              {m.status !== 'approved' && m.status !== 'unclaimed' && <button className="ghost" onClick={() => setStatus(m.id, 'approved')}>Approve</button>}
+              {m.status !== 'suspended' && <button className="ghost" onClick={() => setStatus(m.id, 'suspended')}>Suspend</button>}
+            </td></tr>))}</tbody>
+      </table></div>
+      <div className="card"><h3>Waitlist (outside the pilot area)</h3>
+        {wait.length === 0 ? <p className="small muted">No one yet.</p> : <ul>{wait.map((w) => <li key={w.id}>{w.market_name}, {w.city} {w.state} · {w.email}</li>)}</ul>}</div>
+    </div>
+  )
+}
+
+function StopsAdmin() {
+  const { dir } = useApp()
+  const [f, setF] = useState({ name: '', kind: 'coffee', street: '', city: '', state: '', lat: '', lng: '', phone: '', donation_plan: 'monthly' })
+  const [err, setErr] = useState<string | null>(null)
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    const { error } = await supabase.from('stops').insert({ ...f, lat: Number(f.lat), lng: Number(f.lng) })
+    if (error) setErr(errText(error)); else { setF({ ...f, name: '', street: '', lat: '', lng: '' }); await dir.reload() }
+  }
+  async function pause(id: string) { await supabase.from('stops').update({ active: false }).eq('id', id); await dir.reload() }
+  return (
+    <div className="split">
+      <div className="main-col card table-wrap"><table>
+        <thead><tr><th>Stop</th><th>City</th><th>Donates</th><th></th></tr></thead>
+        <tbody>{dir.stops.map((s) => <tr key={s.id}><td>{s.name}<div className="small muted">{s.kind}</div></td><td>{s.city}, {s.state}</td>
+          <td className="small">{s.donation_plan === 'quarterly' ? 'Two $15 certificates a quarter' : 'One $10 certificate a month'}</td>
+          <td><button className="ghost" onClick={() => pause(s.id)}>Pause listing</button></td></tr>)}</tbody>
+      </table></div>
+      <form className="side-col card stack" onSubmit={add}>
+        <h3>Add a Stop</h3>
+        {(['name', 'street', 'city', 'state', 'phone', 'lat', 'lng'] as const).map((k) => <label key={k}>{k[0].toUpperCase() + k.slice(1)}<input required={['name', 'lat', 'lng'].includes(k)} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>)}
+        <label>Type<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option>coffee</option><option>restaurant</option><option>bakery</option></select></label>
+        <label>Donation<select value={f.donation_plan} onChange={(e) => setF({ ...f, donation_plan: e.target.value })}><option value="monthly">Monthly: one $10 certificate</option><option value="quarterly">Quarterly: two $15 certificates</option></select></label>
+        <button type="submit">Add Stop</button>
+        <Msg text={err} kind="error" />
+      </form>
+    </div>
+  )
+}
+
+function ReviewsAdmin() {
+  const { dir } = useApp()
+  const [rows, setRows] = useState<Review[]>([])
+  const load = useCallback(async () => { const { data } = await supabase.from('reviews').select('*').order('updated_at', { ascending: false }).limit(100); setRows((data ?? []) as Review[]) }, [])
+  useEffect(() => { void load() }, [load])
+  async function hide(id: string) { const r = prompt('Reason for hiding this review?'); if (r === null) return; await supabase.rpc('admin_hide_review', { p_review_id: id, p_reason: r }); await load() }
+  const name = (r: Review) => r.market_id ? dir.markets.find((m) => m.id === r.market_id)?.name : dir.storefronts.find((s) => s.id === r.storefront_id)?.name
+  return (
+    <div className="card table-wrap"><table>
+      <thead><tr><th>For</th><th>Stars</th><th>Date</th><th></th></tr></thead>
+      <tbody>{rows.map((r) => <tr key={r.id}><td>{name(r)}</td><td>{'★'.repeat(r.stars)}</td><td>{shortDate(r.updated_at)}</td>
+        <td>{r.hidden ? <span className="pill grey">Hidden</span> : <button className="ghost" onClick={() => hide(r.id)}>Hide</button>}</td></tr>)}</tbody>
+    </table></div>
+  )
+}
+
+function LogAdmin() {
+  const [rows, setRows] = useState<LogRow[]>([])
+  useEffect(() => { supabase.from('admin_log').select('*').order('created_at', { ascending: false }).limit(200).then(({ data }) => setRows((data ?? []) as LogRow[])) }, [])
+  return (
+    <div className="card table-wrap"><table>
+      <thead><tr><th>When</th><th>Action</th><th>Reason</th><th>Details</th></tr></thead>
+      <tbody>{rows.map((r) => <tr key={r.id}><td className="small">{new Date(r.created_at).toLocaleString()}</td><td>{r.action}</td><td>{r.reason}</td><td className="small serial">{JSON.stringify(r.details)}</td></tr>)}</tbody>
+    </table></div>
+  )
+}

@@ -1,0 +1,142 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Msg } from '../components/ui'
+import { useApp } from '../lib/state'
+import { errText, supabase } from '../lib/supabase'
+
+const DEMO = [
+  ['Shopper', 'shopper@treasureroute.demo'],
+  ['Storefront owner', 'vendor@treasureroute.demo'],
+  ['Market owner', 'market@treasureroute.demo'],
+  ['Company admin', 'admin@treasureroute.demo'],
+]
+const DEMO_PASSWORD = 'TreasureDemo!2026'
+
+type OptIn = { id: string; target_type: string; market_id: string | null; storefront_id: string | null }
+
+export default function Account() {
+  const { session, profile, refreshProfile, dir } = useApp()
+  const [mode, setMode] = useState<'in' | 'up'>('in')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [f, setF] = useState({ first_name: '', last_name: '', home_city: '', home_state: '', home_zip: '' })
+  const [company, setCompany] = useState(true)
+  const [age, setAge] = useState(false)
+  const [optins, setOptins] = useState<OptIn[]>([])
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (profile) {
+      setF({ first_name: profile.first_name ?? '', last_name: profile.last_name ?? '', home_city: profile.home_city ?? '',
+        home_state: profile.home_state ?? '', home_zip: profile.home_zip ?? '' })
+      setAge(profile.age_confirmed)
+      supabase.from('optins').select('*').then(({ data }) => setOptins((data ?? []) as OptIn[]))
+    }
+  }, [profile])
+
+  async function signIn(e?: FormEvent, demoEmail?: string) {
+    e?.preventDefault(); setErr(null)
+    const { error } = await supabase.auth.signInWithPassword({ email: demoEmail ?? email, password: demoEmail ? DEMO_PASSWORD : password })
+    if (error) setErr(errText(error))
+  }
+  async function signUp(e: FormEvent) {
+    e.preventDefault(); setErr(null)
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { first_name: f.first_name, last_name: f.last_name, app: 'treasure_route' } } })
+    if (error) { setErr(errText(error)); return }
+    if (!data.session) { setMsg('Check your email to confirm your account, then sign in.'); return }
+    await supabase.from('profiles').update({ ...f, age_confirmed: age }).eq('id', data.user!.id)
+    if (company) await supabase.rpc('opt_in', { p_target_type: 'company' })
+    await refreshProfile()
+  }
+  async function saveProfile(e: FormEvent) {
+    e.preventDefault(); setErr(null)
+    const { error } = await supabase.from('profiles').update({ ...f, age_confirmed: age }).eq('id', profile!.id)
+    if (error) setErr(errText(error)); else { setMsg('Saved.'); await refreshProfile() }
+  }
+  async function toggleCompany(on: boolean) {
+    if (on) await supabase.rpc('opt_in', { p_target_type: 'company' })
+    else await supabase.from('optins').delete().eq('target_type', 'company')
+    const { data } = await supabase.from('optins').select('*'); setOptins((data ?? []) as OptIn[])
+  }
+  async function unsubscribe(id: string) {
+    await supabase.from('optins').delete().eq('id', id)
+    setOptins((o) => o.filter((x) => x.id !== id))
+  }
+
+  const field = (k: keyof typeof f, label: string) => (
+    <label>{label}<input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
+  )
+
+  if (!session) {
+    return (
+      <div className="split">
+        <div className="main-col card" style={{ maxWidth: 560 }}>
+          <div className="tabs">
+            <button className={mode === 'in' ? 'on' : ''} onClick={() => setMode('in')}>Sign in</button>
+            <button className={mode === 'up' ? 'on' : ''} onClick={() => setMode('up')}>Create account</button>
+          </div>
+          <form className="stack" onSubmit={mode === 'in' ? signIn : signUp}>
+            <label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
+            <label>Password<input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} /></label>
+            {mode === 'up' && (
+              <>
+                <div className="form-grid">{field('first_name', 'First name')}{field('last_name', 'Last name')}{field('home_city', 'Home city')}{field('home_state', 'Home state')}{field('home_zip', 'Home zip')}</div>
+                <label className="inline"><input type="checkbox" checked={company} onChange={(e) => setCompany(e.target.checked)} /> Send me Treasure Route news, game alerts and deals</label>
+                <label className="inline"><input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} /> I am 18 or older (required to win prizes)</label>
+              </>
+            )}
+            <button type="submit">{mode === 'in' ? 'Sign in' : 'Create free account'}</button>
+            {mode === 'in' && <button type="button" className="ghost" onClick={async () => {
+              if (!email) { setErr('Type your email first.'); return }
+              await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname })
+              setMsg('If that email has an account, a reset link is on its way.')
+            }}>Forgot password?</button>}
+            <Msg text={msg} /><Msg text={err} kind="error" />
+          </form>
+        </div>
+        <aside className="side-col card">
+          <h3>Demo accounts</h3>
+          <p className="small muted">For trying the prototype. Each shows a different side of the app.</p>
+          <div className="stack">
+            {DEMO.map(([label, em]) => <button key={em} className="secondary" onClick={() => signIn(undefined, em)}>Sign in as {label}</button>)}
+          </div>
+        </aside>
+      </div>
+    )
+  }
+
+  const company_on = optins.some((o) => o.target_type === 'company')
+  const others = optins.filter((o) => o.target_type !== 'company')
+  return (
+    <div className="split">
+      <form className="main-col card stack" onSubmit={saveProfile}>
+        <h1>My account</h1>
+        <p className="muted">{session.user.email}{profile?.is_admin && <span className="pill" style={{ marginLeft: 8 }}>Admin</span>}</p>
+        <div className="form-grid">{field('first_name', 'First name')}{field('last_name', 'Last name')}{field('home_city', 'Home city')}{field('home_state', 'Home state')}{field('home_zip', 'Home zip')}</div>
+        <label className="inline"><input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} /> I am 18 or older (required to win prizes)</label>
+        <div className="row"><button type="submit">Save</button><button type="button" className="secondary" onClick={() => supabase.auth.signOut()}>Sign out</button></div>
+        <Msg text={msg} /><Msg text={err} kind="error" />
+      </form>
+      <aside className="side-col stack">
+        <div className="card stack">
+          <h3>Messages I get</h3>
+          <label className="inline"><input type="checkbox" checked={company_on} onChange={(e) => toggleCompany(e.target.checked)} /> Treasure Route news and game alerts</label>
+          {others.map((o) => {
+            const nm = o.market_id ? dir.markets.find((m) => m.id === o.market_id)?.name : dir.storefronts.find((s) => s.id === o.storefront_id)?.name
+            return <div key={o.id} className="row" style={{ justifyContent: 'space-between' }}><span className="small">{nm ?? 'A listing'}</span><button className="ghost small" onClick={() => unsubscribe(o.id)}>Unsubscribe</button></div>
+          })}
+        </div>
+        <div className="card">
+          <h3>Delete my account</h3>
+          <p className="small muted">Permanently removes your account, reviews, wallet and messages. Markets you own go back to unclaimed.</p>
+          <button type="button" className="ghost" style={{ color: 'var(--coral-dark)' }} onClick={async () => {
+            if (!confirm('Delete your Treasure Route account for good? This cannot be undone.')) return
+            const { error } = await supabase.rpc('delete_my_account')
+            if (error) { setErr(errText(error)); return }
+            await supabase.auth.signOut()
+          }}>Delete my account</button>
+        </div>
+      </aside>
+    </div>
+  )
+}

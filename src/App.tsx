@@ -1,0 +1,79 @@
+import { NavLink, Route, Routes } from 'react-router-dom'
+import { LogoMark } from './components/ui'
+import { useApp } from './lib/state'
+import { isConfigured } from './lib/supabase'
+import Home from './pages/Home'
+import MarketPage from './pages/MarketPage'
+import StorefrontPage from './pages/StorefrontPage'
+import RoutePlanner from './pages/RoutePlanner'
+import QrLanding from './pages/QrLanding'
+import Wallet from './pages/Wallet'
+import Inbox from './pages/Inbox'
+import Account from './pages/Account'
+import Games from './pages/Games'
+import Redeem from './pages/Redeem'
+import MarketDashboard from './pages/MarketDashboard'
+import StorefrontDashboard from './pages/StorefrontDashboard'
+import PrintQr from './pages/PrintQr'
+import Admin from './pages/Admin'
+import Help from './pages/Help'
+
+export default function App() {
+  const { session, profile, unread, route } = useApp()
+  return (
+    <>
+      <header className="topbar no-print">
+        <div className="topbar-inner">
+          <NavLink to="/" className="brand" aria-label="Treasure Route home">
+            <LogoMark size={38} />
+            <span>
+              <span className="brand-name">Treasure Route</span><br />
+              <span className="brand-tag">Flea Market &amp; Thrift Adventures</span>
+            </span>
+          </NavLink>
+          <nav className="nav" aria-label="Main">
+            <NavLink to="/" end>Explore</NavLink>
+            <NavLink to="/route">My Route{route.length > 0 && <span className="badge">{route.length}</span>}</NavLink>
+            <NavLink to="/games">Games</NavLink>
+            {session && <NavLink to="/wallet">Wallet</NavLink>}
+            {session && <NavLink to="/inbox">Inbox{unread > 0 && <span className="badge">{unread}</span>}</NavLink>}
+            {session && <NavLink to="/owner/market">My Market</NavLink>}
+            {session && <NavLink to="/owner/storefront">My Storefront</NavLink>}
+            {profile?.is_admin && <NavLink to="/admin">Admin</NavLink>}
+            <NavLink to="/account">{session ? 'Account' : 'Sign in'}</NavLink>
+          </nav>
+        </div>
+      </header>
+      <main>
+        {!isConfigured && (
+          <div className="notice warn" style={{ marginBottom: '1rem' }}>
+            This copy of Treasure Route is not connected to a database yet, so lists will be empty.
+          </div>
+        )}
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/market/:id" element={<MarketPage />} />
+          <Route path="/storefront/:id" element={<StorefrontPage />} />
+          <Route path="/route" element={<RoutePlanner />} />
+          <Route path="/q/:code" element={<QrLanding />} />
+          <Route path="/wallet" element={<Wallet />} />
+          <Route path="/inbox" element={<Inbox />} />
+          <Route path="/account" element={<Account />} />
+          <Route path="/games" element={<Games />} />
+          <Route path="/redeem" element={<Redeem />} />
+          <Route path="/redeem/:serial" element={<Redeem />} />
+          <Route path="/owner/market" element={<MarketDashboard />} />
+          <Route path="/owner/storefront" element={<StorefrontDashboard />} />
+          <Route path="/print/:kind/:id" element={<PrintQr />} />
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/help" element={<Help />} />
+          <Route path="*" element={<p>Page not found. <NavLink to="/">Back to the map</NavLink></p>} />
+        </Routes>
+      </main>
+      <footer className="footer no-print">
+        Treasure Route prototype · a Simmons &amp; Griffin Ventures division ·{' '}
+        <NavLink to="/help">Help &amp; FAQ</NavLink> · <NavLink to="/redeem">Clerk redemption</NavLink>
+      </footer>
+    </>
+  )
+}

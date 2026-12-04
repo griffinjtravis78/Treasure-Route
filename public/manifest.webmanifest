@@ -1,0 +1,10 @@
+{
+  "name": "Treasure Route",
+  "short_name": "Treasure Route",
+  "description": "Flea Market & Thrift Adventures",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0F5E5A",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
