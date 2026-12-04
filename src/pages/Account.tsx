@@ -22,7 +22,12 @@ export default function Account() {
   const [company, setCompany] = useState(true)
   const [age, setAge] = useState(false)
   const [optins, setOptins] = useState<OptIn[]>([])
-  const [msg, setMsg] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(() => {
+    const q = window.location.hash.split('?')[1] ?? ''
+    if (q.includes('confirmed=1')) return 'Your email is confirmed. Welcome to Treasure Route!'
+    if (q.includes('link=expired')) return 'That email link has expired or was already used. Sign in below, or use "Forgot password" for a new link.'
+    return null
+  })
   const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => {
@@ -41,7 +46,7 @@ export default function Account() {
   }
   async function signUp(e: FormEvent) {
     e.preventDefault(); setErr(null)
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { first_name: f.first_name, last_name: f.last_name, app: 'treasure_route' } } })
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + window.location.pathname, data: { first_name: f.first_name, last_name: f.last_name, app: 'treasure_route' } } })
     if (error) { setErr(errText(error)); return }
     if (!data.session) { setMsg('Check your email to confirm your account, then sign in.'); return }
     await supabase.from('profiles').update({ ...f, age_confirmed: age }).eq('id', data.user!.id)
