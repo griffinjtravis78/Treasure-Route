@@ -25,6 +25,7 @@ export default function Account() {
   const [msg, setMsg] = useState<string | null>(() => {
     const q = window.location.hash.split('?')[1] ?? ''
     if (q.includes('confirmed=1')) return 'Your email is confirmed. Welcome to Treasure Route!'
+    if (q.includes('ad_paid=1')) return 'Thanks, your featured ad payment went through. It starts running on its start date once Treasure Route confirms the payment, usually within one business day.'
     if (q.includes('link=expired')) return 'That email link has expired or was already used. Sign in below, or use "Forgot password" for a new link.'
     return null
   })

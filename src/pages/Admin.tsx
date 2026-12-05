@@ -571,7 +571,7 @@ function AdsAdmin() {
             <tr key={a.id}>
               <td>{a.image_url && <img src={a.image_url} alt="" style={{ width: 56, height: 44, objectFit: 'cover', borderRadius: 6, float: 'left', marginRight: 8 }} />}<strong>{a.headline}</strong><div className="small muted">{a.owner_type}{a.radius_mi < 500 ? ` · ${a.radius_mi} mi around its location` : ''}</div></td>
               <td className="small">{a.plan}{a.price_cents ? ` · ${money(a.price_cents)}` : ''}<div>{shortDate(a.starts_on + 'T12:00')} – {shortDate(a.ends_on + 'T12:00')}</div></td>
-              <td><span className={`pill ${live(a) ? 'coral' : 'grey'}`}>{live(a) ? 'live' : a.status}</span>{a.owner_type !== 'house' && <div className="small">{a.paid ? 'Paid' : 'Not paid'}</div>}</td>
+              <td><span className={`pill ${live(a) ? 'coral' : 'grey'}`}>{live(a) ? 'live' : a.status}</span>{a.owner_type !== 'house' && <div className="small">{a.paid ? 'Paid' : 'Not paid'}</div>}{a.owner_type !== 'house' && !a.paid && <div className="small muted" title="Matches Client reference ID on the Stripe payment">Ref {a.id.slice(0, 8)}</div>}</td>
               <td className="small">{s2 ? `${s2.views} views · ${s2.clicks} clicks · ${s2.route_adds} route adds` : 'No views yet'}</td>
               <td><div className="row" style={{ gap: '.25rem' }}>
                 {a.status !== 'approved' && <button className="ghost" onClick={() => update(a, { status: 'approved' }, 'Approved.')}>Approve</button>}

@@ -7,6 +7,15 @@ import { Msg } from './ui'
 
 type MyAd = { id: string; headline: string; image_url: string | null; plan: string; price_cents: number; paid: boolean; status: string; review_note: string | null; starts_on: string; ends_on: string; views: number; clicks: number; route_adds: number }
 const PRICES = { storefront: { week: 10, month: 32, season: 75 }, market: { week: 25, month: 80, season: 190 } } as const
+/** Stripe payment links by price in cents (test mode for now). */
+const PAY_LINKS: Record<number, string> = {
+  1000: 'https://buy.stripe.com/test_6oUaEY8ANdKX9phgDv6g805',
+  3200: 'https://buy.stripe.com/test_fZu4gA8ANfT5eJB4UN6g806',
+  7500: 'https://buy.stripe.com/test_4gM4gAeZb36jdFxdrj6g807',
+  2500: 'https://buy.stripe.com/test_6oU9AU6sF0Yb8ld9b36g808',
+  8000: 'https://buy.stripe.com/test_5kQ4gA18lgX9dFx72V6g809',
+  19000: 'https://buy.stripe.com/test_aFa00k3gtayL6d51IB6g80a',
+}
 const PLAN_LABEL = { week: '7 days', month: '30 days (25% off)', season: '90 days (40% off)' } as const
 
 /** Featured ad request with thumbnail upload, for a Market or a Storefront owner. */
@@ -31,7 +40,13 @@ export default function AdRequest({ type, ownerId, ownerName, freeWeek, onUsedFr
     e.preventDefault(); setErr(null); setMsg(null)
     const { error } = await supabase.rpc('request_ad', { p_type: type, p_owner_id: ownerId, p_headline: f.headline, p_body: f.body || null,
       p_image_url: img, p_plan: f.plan, p_radius: f.radius, p_start: f.start })
-    if (error) setErr(errText(error)); else { if (f.plan === 'week' && freeWeek) onUsedFree?.(); setMsg('Ad request sent. Treasure Route will review it and contact you about payment before it runs.'); setF({ ...f, headline: '', body: '' }); setImg(null); await load() }
+    if (error) setErr(errText(error)); else { if (f.plan === 'week' && freeWeek) onUsedFree?.(); setMsg(f.plan === 'week' && freeWeek ? 'Free ad request sent. Treasure Route will review it before it runs.' : 'Ad request sent. Once Treasure Route approves it, a Pay now button appears below.'); setF({ ...f, headline: '', body: '' }); setImg(null); await load() }
+  }
+  function payUrl(a: MyAd) {
+    const base = PAY_LINKS[a.price_cents]; if (!base) return null
+    const q = new URLSearchParams({ client_reference_id: a.id })
+    if (session?.user.email) q.set('prefilled_email', session.user.email)
+    return `${base}?${q}`
   }
   const status = (a: MyAd) => a.status === 'approved' && a.paid && today >= a.starts_on && today <= a.ends_on ? 'Running' : a.status === 'approved' && !a.paid ? 'Approved, waiting for payment' : a.status[0].toUpperCase() + a.status.slice(1)
 
@@ -58,14 +73,15 @@ export default function AdRequest({ type, ownerId, ownerName, freeWeek, onUsedFr
         </div>
         {freeWeek && <Msg kind="info" text="Welcome offer: your first 7-day featured ad is free." />}
         <button type="submit" disabled={busy}>Send ad request ({f.plan === 'week' && freeWeek ? 'free' : `$${PRICES[type][f.plan]}`})</button>
-        <p className="small muted" style={{ margin: 0 }}>No charge until Treasure Route approves your ad. No false claims, alcohol, tobacco, weapons or adult content.</p>
+        <p className="small muted" style={{ margin: 0 }}>No charge until Treasure Route approves your ad. Then pay online by card with the Pay now button. No false claims, alcohol, tobacco, weapons or adult content.</p>
       </form>
       {mine.length > 0 && (
         <div className="card table-wrap"><h3 style={{ marginTop: 0 }}>Your ads</h3><table>
           <thead><tr><th>Ad</th><th>Dates</th><th>Status</th><th>Results</th></tr></thead>
           <tbody>{mine.map((a) => <tr key={a.id}><td>{a.image_url && <img src={a.image_url} alt="" style={{ width: 48, height: 40, objectFit: 'cover', borderRadius: 6, verticalAlign: 'middle', marginRight: 8 }} />}{a.headline}</td>
             <td className="small">{shortDate(a.starts_on + 'T12:00')} – {shortDate(a.ends_on + 'T12:00')}</td>
-            <td className="small">{status(a)}{a.review_note && <div className="muted">{a.review_note}</div>}</td>
+            <td className="small">{status(a)}{a.review_note && <div className="muted">{a.review_note}</div>}
+              {a.status === 'approved' && !a.paid && a.price_cents > 0 && payUrl(a) && <div style={{ marginTop: 4 }}><a className="btn coral" href={payUrl(a)!} target="_blank" rel="noopener">Pay now (${(a.price_cents / 100).toFixed(0)})</a></div>}</td>
             <td className="small">{a.views} views · {a.clicks} clicks · {a.route_adds} route adds</td></tr>)}</tbody>
         </table></div>
       )}
