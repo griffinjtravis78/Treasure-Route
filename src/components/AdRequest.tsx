@@ -1,0 +1,73 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useApp } from '../lib/state'
+import { errText, supabase } from '../lib/supabase'
+import { uploadAdImage } from '../lib/upload'
+import { shortDate } from '../lib/util'
+import { Msg } from './ui'
+
+type MyAd = { id: string; headline: string; image_url: string | null; plan: string; price_cents: number; paid: boolean; status: string; review_note: string | null; starts_on: string; ends_on: string; views: number; clicks: number; route_adds: number }
+const PRICES = { storefront: { week: 10, month: 30, season: 75 }, market: { week: 25, month: 75, season: 180 } } as const
+const PLAN_LABEL = { week: '1 week', month: '1 month (30 days)', season: 'Season (90 days)' } as const
+
+/** Featured ad request with thumbnail upload, for a Market or a Storefront owner. */
+export default function AdRequest({ type, ownerId, ownerName }: { type: 'market' | 'storefront'; ownerId: string; ownerName: string }) {
+  const { session } = useApp()
+  const today = new Date().toISOString().slice(0, 10)
+  const [mine, setMine] = useState<MyAd[]>([])
+  const [f, setF] = useState({ headline: '', body: '', plan: 'week' as keyof typeof PLAN_LABEL, radius: 50, start: today })
+  const [img, setImg] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const load = useCallback(async () => { const { data } = await supabase.rpc('my_ads'); setMine((data ?? []) as MyAd[]) }, [])
+  useEffect(() => { void load() }, [load])
+
+  async function pick(file: File | undefined) {
+    if (!file || !session) return
+    setErr(null); setBusy(true)
+    try { setImg(await uploadAdImage(file, session.user.id)) } catch (e) { setErr(errText(e)) } finally { setBusy(false) }
+  }
+  async function send(e: FormEvent) {
+    e.preventDefault(); setErr(null); setMsg(null)
+    const { error } = await supabase.rpc('request_ad', { p_type: type, p_owner_id: ownerId, p_headline: f.headline, p_body: f.body || null,
+      p_image_url: img, p_plan: f.plan, p_radius: f.radius, p_start: f.start })
+    if (error) setErr(errText(error)); else { setMsg('Ad request sent. Treasure Route will review it and contact you about payment before it runs.'); setF({ ...f, headline: '', body: '' }); setImg(null); await load() }
+  }
+  const status = (a: MyAd) => a.status === 'approved' && a.paid && today >= a.starts_on && today <= a.ends_on ? 'Running' : a.status === 'approved' && !a.paid ? 'Approved, waiting for payment' : a.status[0].toUpperCase() + a.status.slice(1)
+
+  return (
+    <div className="stack">
+      <Msg text={msg} /><Msg text={err} kind="error" />
+      <form className="card stack" onSubmit={send}>
+        <h3 style={{ margin: 0 }}>Request a featured ad for {ownerName}</h3>
+        <p className="small muted" style={{ margin: 0 }}>Your ad rotates in the Featured carousel under the map for shoppers near you, labeled Sponsored, with an Add to route button.</p>
+        <div className="row" style={{ gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <div className="ad-img" style={{ width: 160, height: 130 }}>{img ? <img src={img} alt="Ad thumbnail preview" /> : <span className="small muted" style={{ textAlign: 'center', padding: '.5rem' }}>No photo yet</span>}</div>
+          <div className="stack" style={{ flex: 1, minWidth: 220 }}>
+            <label>Thumbnail photo (JPG, PNG or WebP)<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => pick(e.target.files?.[0])} /></label>
+            <p className="small muted" style={{ margin: 0 }}>{busy ? 'Uploading…' : 'We shrink it to fit. Use a photo you took or own the rights to: your booth, a best find, your storefront.'}</p>
+          </div>
+        </div>
+        <label>Headline (60 characters)<input required maxLength={60} value={f.headline} onChange={(e) => setF({ ...f, headline: e.target.value })} placeholder="20% off enamelware this weekend" /></label>
+        <label>Text (140 characters)<input maxLength={140} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} placeholder="Farmhouse finds, old signs and tractor seats." /></label>
+        <div className="form-grid">
+          <label>Length<select value={f.plan} onChange={(e) => setF({ ...f, plan: e.target.value as keyof typeof PLAN_LABEL })}>
+            {(Object.keys(PLAN_LABEL) as (keyof typeof PLAN_LABEL)[]).map((k) => <option key={k} value={k}>{PLAN_LABEL[k]}: ${PRICES[type][k]}</option>)}</select></label>
+          <label>Show to shoppers within<select value={f.radius} onChange={(e) => setF({ ...f, radius: Number(e.target.value) })}>{[25, 50, 100, 200].map((r) => <option key={r} value={r}>{r} miles</option>)}</select></label>
+          <label>Start date<input type="date" min={today} value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
+        </div>
+        <button type="submit" disabled={busy}>Send ad request (${PRICES[type][f.plan]})</button>
+        <p className="small muted" style={{ margin: 0 }}>No charge until Treasure Route approves your ad. No false claims, alcohol, tobacco, weapons or adult content.</p>
+      </form>
+      {mine.length > 0 && (
+        <div className="card table-wrap"><h3 style={{ marginTop: 0 }}>Your ads</h3><table>
+          <thead><tr><th>Ad</th><th>Dates</th><th>Status</th><th>Results</th></tr></thead>
+          <tbody>{mine.map((a) => <tr key={a.id}><td>{a.image_url && <img src={a.image_url} alt="" style={{ width: 48, height: 40, objectFit: 'cover', borderRadius: 6, verticalAlign: 'middle', marginRight: 8 }} />}{a.headline}</td>
+            <td className="small">{shortDate(a.starts_on + 'T12:00')} – {shortDate(a.ends_on + 'T12:00')}</td>
+            <td className="small">{status(a)}{a.review_note && <div className="muted">{a.review_note}</div>}</td>
+            <td className="small">{a.views} views · {a.clicks} clicks · {a.route_adds} route adds</td></tr>)}</tbody>
+        </table></div>
+      )}
+    </div>
+  )
+}

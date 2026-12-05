@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import Subscribe from '../components/Subscribe'
+import AdRequest from '../components/AdRequest'
 import { Msg } from '../components/ui'
 import { useApp } from '../lib/state'
 import { errText, supabase, type Offer, type Product, type Storefront } from '../lib/supabase'
@@ -120,7 +121,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
     if (error) fail(error); else await onChange()
   }
 
-  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['items', `Items (${products.length}/50)`], ['offers', 'Sales & discounts'], ['billing', 'Subscription']]
+  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['items', `Items (${products.length}/50)`], ['offers', 'Sales & discounts'], ['ads', 'Featured ad'], ['billing', 'Subscription']]
   const KIND_LABEL = { sale: 'Certified sales flyer', review_discount: 'Review discount (any review)', signup_reward: 'Sign-up reward' }
 
   return (
@@ -204,6 +205,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
         </div>
       )}
 
+      {tab === 'ads' && <AdRequest type="storefront" ownerId={s.id} ownerName={s.name} />}
       {tab === 'billing' && <Subscribe kind="storefront" email={session?.user.email} refId={s.id} founding={s.founding} />}
     </div>
   )

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import MapView from '../components/MapView'
 import Subscribe from '../components/Subscribe'
+import AdRequest from '../components/AdRequest'
 import { Msg } from '../components/ui'
 import { PILOT_STATES } from '../lib/config'
 import { useApp } from '../lib/state'
@@ -130,7 +131,7 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
   const fld = (k: keyof Market, l: string, type = 'text') => (
     <label>{l}<input type={type} value={(f[k] as string | number | null) ?? ''} onChange={(e) => setF({ ...f, [k]: type === 'number' ? (e.target.value ? Number(e.target.value) : null) : e.target.value })} /></label>
   )
-  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['hours', 'Hours'], ['vendors', 'Storefronts'], ['settings', 'Settings & PIN'], ['billing', 'Subscription']]
+  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['hours', 'Hours'], ['vendors', 'Storefronts'], ['settings', 'Settings & PIN'], ['ads', 'Featured ad'], ['billing', 'Subscription']]
 
   return (
     <div className="card">
@@ -225,6 +226,7 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
         </div>
       )}
 
+      {tab === 'ads' && <AdRequest type="market" ownerId={m.id} ownerName={m.name} />}
       {tab === 'billing' && <Subscribe kind="market" email={session?.user.email} refId={m.id} />}
     </div>
   )

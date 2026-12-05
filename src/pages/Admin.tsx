@@ -6,6 +6,7 @@ import { errText, supabase, type Game } from '../lib/supabase'
 import { shortDate } from '../lib/util'
 import { STOP_AGREEMENT_VERSION } from './StopsAgreement'
 import type { Ad } from '../components/AdCarousel'
+import { uploadAdImage } from '../lib/upload'
 
 type Hint = { id: string; game_id: string; release_at: string; text: string }
 type LogRow = { id: string; action: string; reason: string | null; details: Record<string, unknown>; created_at: string }
@@ -508,7 +509,8 @@ export const AD_PRICES: Record<'storefront' | 'stop' | 'market', Record<'week' |
 const AD_DAYS = { week: 7, month: 30, season: 90 } as const
 
 function AdsAdmin() {
-  const { dir } = useApp()
+  const { dir, session } = useApp()
+  const [uploading, setUploading] = useState(false)
   const [ads, setAds] = useState<Ad[]>([])
   const [stats, setStats] = useState<Record<string, { views: number; clicks: number; route_adds: number }>>({})
   const today = new Date().toISOString().slice(0, 10)
@@ -567,7 +569,7 @@ function AdsAdmin() {
           <thead><tr><th>Ad</th><th>Plan and dates</th><th>Status</th><th>Results</th><th></th></tr></thead>
           <tbody>{ads.map((a) => { const s2 = stats[a.id]; return (
             <tr key={a.id}>
-              <td><strong>{a.headline}</strong><div className="small muted">{a.owner_type}{a.radius_mi < 500 ? ` · ${a.radius_mi} mi around its location` : ''}</div></td>
+              <td>{a.image_url && <img src={a.image_url} alt="" style={{ width: 56, height: 44, objectFit: 'cover', borderRadius: 6, float: 'left', marginRight: 8 }} />}<strong>{a.headline}</strong><div className="small muted">{a.owner_type}{a.radius_mi < 500 ? ` · ${a.radius_mi} mi around its location` : ''}</div></td>
               <td className="small">{a.plan}{a.price_cents ? ` · ${money(a.price_cents)}` : ''}<div>{shortDate(a.starts_on + 'T12:00')} – {shortDate(a.ends_on + 'T12:00')}</div></td>
               <td><span className={`pill ${live(a) ? 'coral' : 'grey'}`}>{live(a) ? 'live' : a.status}</span>{a.owner_type !== 'house' && <div className="small">{a.paid ? 'Paid' : 'Not paid'}</div>}</td>
               <td className="small">{s2 ? `${s2.views} views · ${s2.clicks} clicks · ${s2.route_adds} route adds` : 'No views yet'}</td>
@@ -586,7 +588,13 @@ function AdsAdmin() {
           {f.type !== 'house' && <label>Advertiser<select required value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })}><option value="">Choose…</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>}
           <label>Headline (60 max)<input required maxLength={60} value={f.headline} onChange={(e) => setF({ ...f, headline: e.target.value })} /></label>
           <label>Text (140 max)<input maxLength={140} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></label>
-          <label>Photo link (optional)<input value={f.image} onChange={(e) => setF({ ...f, image: e.target.value })} placeholder="https://…" /></label>
+          <label>Thumbnail photo<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={async (e) => {
+            const file = e.target.files?.[0]; if (!file || !session) return
+            setUploading(true); setErr(null)
+            try { const url = await uploadAdImage(file, session.user.id); setF((x) => ({ ...x, image: url })) } catch (er) { setErr(errText(er)) } finally { setUploading(false) }
+          }} /></label>
+          {f.image && <img src={f.image} alt="Thumbnail preview" style={{ width: 120, height: 90, objectFit: 'cover', borderRadius: 8 }} />}
+          {uploading && <p className="small muted" style={{ margin: 0 }}>Uploading…</p>}
           <label>Link (blank = their Treasure Route page)<input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} /></label>
           {f.type !== 'house' && <>
             <div className="form-grid">
