@@ -24,6 +24,13 @@ export default function Wallet() {
   const active = coupons.filter((c) => status(c) === 'active')
   const past = coupons.filter((c) => status(c) !== 'active')
 
+  const provider = (c: Coupon) => {
+    const st = dir.stops.find((x) => x.id === c.stop_id)
+    if (st) return { name: st.name, phone: st.phone }
+    const s = dir.storefronts.find((x) => x.id === c.storefront_id)
+    const m = dir.markets.find((x) => x.id === (s?.market_id ?? c.market_id))
+    return { name: s ? s.name : m?.name ?? 'the business', phone: m?.phone ?? null }
+  }
   const where = (c: Coupon) => {
     const s = dir.storefronts.find((x) => x.id === c.storefront_id)
     const m = dir.markets.find((x) => x.id === c.market_id)
@@ -33,7 +40,7 @@ export default function Wallet() {
   return (
     <div className="stack">
       <h1>My Wallet</h1>
-      <p className="muted">Show a coupon to the clerk at checkout. Each one works once.</p>
+      <p className="muted">Show a coupon to the clerk at checkout. Each one works once. Gifts and prizes are honored by the business that provides them, so check with that business that your gift is still valid before you make a purchase.</p>
       {active.length === 0 && <p className="card">No active coupons yet. Leave reviews, join booth lists and play the weekly game to earn them.</p>}
       <div className="grid">
         {active.map((c) => (
@@ -45,6 +52,7 @@ export default function Wallet() {
             <div className="small">Serial <span className="serial">{c.serial}</span></div>
             <div className="small muted">Issued {shortDate(c.issued_at)} · {c.expires_at ? `Expires ${shortDate(c.expires_at)}` : 'No expiration'}</div>
             {c.kind === 'prize' && <div className="small muted">Promotional prize · no cash value</div>}
+            {(c.kind === 'prize' || c.stop_id) && <div className="notice small" style={{ margin: 0 }}><strong>Before you buy:</strong> confirm with {provider(c).name}{provider(c).phone ? ` (${provider(c).phone})` : ''} that this gift is still valid.</div>}
             {open === c.id ? (
               <div style={{ textAlign: 'center' }}><QR text={redeemUrl(c.serial)} size={200} /><div className="small muted">Clerk: scan to redeem</div></div>
             ) : <button onClick={() => setOpen(c.id)}>Show at checkout</button>}

@@ -4,6 +4,7 @@ import { Msg } from '../components/ui'
 import { useApp } from '../lib/state'
 import { errText, supabase, type Game } from '../lib/supabase'
 import { shortDate } from '../lib/util'
+import { STOP_AGREEMENT_VERSION } from './StopsAgreement'
 
 type Hint = { id: string; game_id: string; release_at: string; text: string }
 type LogRow = { id: string; action: string; reason: string | null; details: Record<string, unknown>; created_at: string }
@@ -273,28 +274,72 @@ function StopsAdmin() {
   const { dir } = useApp()
   const [f, setF] = useState({ name: '', kind: 'coffee', street: '', city: '', state: '', lat: '', lng: '', phone: '', donation_plan: 'monthly' })
   const [err, setErr] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [signing, setSigning] = useState<string | null>(null)
+  const blankAg = { name: '', title: '', email: '', phone: '', value: '$10 gift certificate', count: 1, period: 'monthly', months: 12, terms: '', digital: true, guarantee: false, authorized: false }
+  const [ag, setAg] = useState(blankAg)
   async function add(e: FormEvent) {
     e.preventDefault()
     const { error } = await supabase.from('stops').insert({ ...f, lat: Number(f.lat), lng: Number(f.lng) })
     if (error) setErr(errText(error)); else { setF({ ...f, name: '', street: '', lat: '', lng: '' }); await dir.reload() }
   }
   async function pause(id: string) { await supabase.from('stops').update({ active: false }).eq('id', id); await dir.reload() }
+  async function sign(e: FormEvent) {
+    e.preventDefault(); setErr(null)
+    const { error } = await supabase.rpc('admin_record_stop_agreement', { p_stop_id: signing, p_version: STOP_AGREEMENT_VERSION,
+      p_signer_name: ag.name, p_signer_title: ag.title || null, p_signer_email: ag.email || null, p_signer_phone: ag.phone || null,
+      p_authorized: ag.authorized, p_guarantee: ag.guarantee, p_digital_ok: ag.digital, p_value: ag.value, p_count: ag.count,
+      p_period: ag.period, p_honor_months: ag.months, p_terms: ag.terms || null })
+    if (error) setErr(errText(error)); else { setMsg('Agreement recorded.'); setSigning(null); setAg(blankAg); await dir.reload() }
+  }
+  const stop = dir.stops.find((s) => s.id === signing)
   return (
-    <div className="split">
-      <div className="main-col card table-wrap"><table>
-        <thead><tr><th>Stop</th><th>City</th><th>Donates</th><th></th></tr></thead>
-        <tbody>{dir.stops.map((s) => <tr key={s.id}><td>{s.name}<div className="small muted">{s.kind}</div></td><td>{s.city}, {s.state}</td>
-          <td className="small">{s.donation_plan === 'quarterly' ? 'Two $15 certificates a quarter' : 'One $10 certificate a month'}</td>
-          <td><button className="ghost" onClick={() => pause(s.id)}>Pause listing</button></td></tr>)}</tbody>
-      </table></div>
-      <form className="side-col card stack" onSubmit={add}>
-        <h3>Add a Stop</h3>
-        {(['name', 'street', 'city', 'state', 'phone', 'lat', 'lng'] as const).map((k) => <label key={k}>{k[0].toUpperCase() + k.slice(1)}<input required={['name', 'lat', 'lng'].includes(k)} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>)}
-        <label>Type<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option>coffee</option><option>restaurant</option><option>bakery</option></select></label>
-        <label>Donation<select value={f.donation_plan} onChange={(e) => setF({ ...f, donation_plan: e.target.value })}><option value="monthly">Monthly: one $10 certificate</option><option value="quarterly">Quarterly: two $15 certificates</option></select></label>
-        <button type="submit">Add Stop</button>
-        <Msg text={err} kind="error" />
-      </form>
+    <div className="stack">
+      <Msg text={msg} /><Msg text={err} kind="error" />
+      <div className="split">
+        <div className="main-col card table-wrap"><table>
+          <thead><tr><th>Stop</th><th>City</th><th>Gift and agreement</th><th></th></tr></thead>
+          <tbody>{dir.stops.map((s) => <tr key={s.id}><td>{s.name}<div className="small muted">{s.kind}</div></td><td>{s.city}, {s.state}</td>
+            <td className="small">{s.agreement_signed_at ? <>
+              <span className="pill">Signed {shortDate(s.agreement_signed_at)}</span>
+              <div>{s.certificate_value} · {s.donation_plan} · honored {s.honor_months} months</div>
+              <div>{s.digital_ok ? 'Digital gifts allowed' : <strong>Paper only: no digital permission</strong>}</div></>
+              : <span className="pill grey">No agreement on file</span>}</td>
+            <td><div className="row" style={{ gap: '.25rem' }}>
+              <button className="ghost" onClick={() => { setSigning(s.id); setMsg(null) }}>{s.agreement_signed_at ? 'Re-sign' : 'Record agreement'}</button>
+              <button className="ghost" onClick={() => pause(s.id)}>Pause listing</button></div></td></tr>)}</tbody>
+        </table></div>
+        <form className="side-col card stack" onSubmit={add}>
+          <h3>Add a Stop</h3>
+          {(['name', 'street', 'city', 'state', 'phone', 'lat', 'lng'] as const).map((k) => <label key={k}>{k[0].toUpperCase() + k.slice(1)}<input required={['name', 'lat', 'lng'].includes(k)} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>)}
+          <label>Type<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option>coffee</option><option>restaurant</option><option>bakery</option></select></label>
+          <label>Donation<select value={f.donation_plan} onChange={(e) => setF({ ...f, donation_plan: e.target.value })}><option value="monthly">Monthly: one $10 certificate</option><option value="quarterly">Quarterly: two $15 certificates</option></select></label>
+          <button type="submit">Add Stop</button>
+        </form>
+      </div>
+      {stop && (
+        <form className="card stack" onSubmit={sign} style={{ borderColor: 'var(--coral)' }}>
+          <h3 style={{ margin: 0 }}>Gift agreement: {stop.name}</h3>
+          <p className="small" style={{ margin: 0 }}>Hand the device to the owner or manager. They read the <Link to="/legal/stops-agreement" target="_blank">Stops Along the Way Gift Sponsor Agreement</Link> (version {STOP_AGREEMENT_VERSION}) and fill this in.</p>
+          <div className="form-grid">
+            <label>Certificate value<input required value={ag.value} onChange={(e) => setAg({ ...ag, value: e.target.value })} /></label>
+            <label>How many<input type="number" min={1} value={ag.count} onChange={(e) => setAg({ ...ag, count: Number(e.target.value) })} /></label>
+            <label>Every<select value={ag.period} onChange={(e) => setAg({ ...ag, period: e.target.value })}><option value="monthly">Month</option><option value="quarterly">Quarter</option></select></label>
+            <label>Honored for (months, 12 or more)<input type="number" min={12} value={ag.months} onChange={(e) => setAg({ ...ag, months: Number(e.target.value) })} /></label>
+          </div>
+          <label>Limits on the certificate (optional)<input value={ag.terms} onChange={(e) => setAg({ ...ag, terms: e.target.value })} placeholder="e.g. Dine-in only, one per visit" /></label>
+          <label className="inline"><input type="checkbox" checked={ag.guarantee} onChange={(e) => setAg({ ...ag, guarantee: e.target.checked })} /> We guarantee to honor every certificate we donate for its full value for the months above (Section 2).</label>
+          <label className="inline"><input type="checkbox" checked={ag.digital} onChange={(e) => setAg({ ...ag, digital: e.target.checked })} /> Treasure Route may issue our certificates as digital certificates in winners' Wallets, and we will accept them (Section 3).</label>
+          <div className="form-grid">
+            <label>Signer's full name<input required value={ag.name} onChange={(e) => setAg({ ...ag, name: e.target.value })} /></label>
+            <label>Title<input value={ag.title} onChange={(e) => setAg({ ...ag, title: e.target.value })} placeholder="Owner, Manager…" /></label>
+            <label>Email<input type="email" value={ag.email} onChange={(e) => setAg({ ...ag, email: e.target.value })} /></label>
+            <label>Phone<input value={ag.phone} onChange={(e) => setAg({ ...ag, phone: e.target.value })} /></label>
+          </div>
+          <label className="inline"><input type="checkbox" checked={ag.authorized} onChange={(e) => setAg({ ...ag, authorized: e.target.checked })} /> I am authorized to sign for {stop.name}, and typing my name here is my signature.</label>
+          <div className="row"><button type="submit" disabled={!ag.guarantee || !ag.authorized || !ag.name}>Sign agreement</button><button type="button" className="ghost" onClick={() => setSigning(null)}>Cancel</button></div>
+        </form>
+      )}
     </div>
   )
 }

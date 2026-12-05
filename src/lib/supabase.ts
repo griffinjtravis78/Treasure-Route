@@ -26,10 +26,11 @@ export type Offer = {
   id: string; storefront_id: string; kind: 'sale' | 'review_discount' | 'signup_reward'; title: string
   percent_off: number; terms: string | null; starts_on: string; ends_on: string | null; active: boolean
 }
-export type Stop = { id: string; name: string; kind: string; street: string | null; city: string | null; state: string | null; lat: number; lng: number; phone: string | null; donation_plan: string | null; active: boolean }
+export type Stop = { id: string; name: string; kind: string; street: string | null; city: string | null; state: string | null; lat: number; lng: number; phone: string | null; donation_plan: string | null; active: boolean
+  agreement_signed_at: string | null; digital_ok: boolean; honor_months: number | null; certificate_value: string | null; certificate_terms: string | null }
 export type Coupon = {
   id: string; serial: string; kind: string; title: string; percent_off: number | null; value_text: string | null
-  market_id: string | null; storefront_id: string | null; issued_at: string; expires_at: string | null
+  market_id: string | null; storefront_id: string | null; stop_id?: string | null; issued_at: string; expires_at: string | null
   status: 'active' | 'redeemed' | 'expired'; redeemed_at: string | null
 }
 export type Game = {
