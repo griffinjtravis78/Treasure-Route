@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import Subscribe from '../components/Subscribe'
 import { OwnerCustomers, OwnerMessages, OwnerReports } from '../components/OwnerTools'
 import { OwnerInvoices } from '../components/Invoices'
+import { OwnerHelp } from '../components/HelpDesk'
 import AdRequest from '../components/AdRequest'
 import { Msg } from '../components/ui'
 import { useApp } from '../lib/state'
@@ -123,7 +124,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
     if (error) fail(error); else await onChange()
   }
 
-  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['items', `Items (${products.length}/50)`], ['offers', 'Sales & discounts'], ['reports', 'Reports'], ['customers', 'Customers'], ['messages', 'Messages'], ['ads', 'Featured ad'], ['invoices', 'Invoices'], ['billing', 'Subscription']]
+  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['items', `Items (${products.length}/50)`], ['offers', 'Sales & discounts'], ['reports', 'Reports'], ['customers', 'Customers'], ['messages', 'Messages'], ['ads', 'Featured ad'], ['invoices', 'Invoices'], ['billing', 'Subscription'], ['help', 'Help']]
   const KIND_LABEL = { sale: 'Certified sales flyer', review_discount: 'Review discount (any review)', signup_reward: 'Sign-up reward' }
 
   return (
@@ -210,6 +211,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
       {tab === 'reports' && <OwnerReports type="storefront" id={s.id} name={s.name} />}
       {tab === 'customers' && <OwnerCustomers type="storefront" id={s.id} name={s.name} />}
       {tab === 'messages' && <OwnerMessages type="storefront" id={s.id} name={s.name} />}
+      {tab === 'help' && <OwnerHelp type="storefront" id={s.id} />}
       {tab === 'invoices' && <OwnerInvoices type="storefront" id={s.id} />}
       {tab === 'ads' && <AdRequest type="storefront" ownerId={s.id} ownerName={s.name} />}
       {tab === 'billing' && <Subscribe kind="storefront" email={session?.user.email} acct={s} onChange={onChange} />}

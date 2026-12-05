@@ -1,3 +1,4 @@
+import HelpDeskAdmin from '../components/HelpDeskAdmin'
 import BillingAdmin from '../components/BillingAdmin'
 import InvoicesAdmin from '../components/InvoicesAdmin'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
@@ -23,7 +24,7 @@ export default function Admin() {
   const [tab, setTab] = useState('games')
   if (!profile) return <p><Link to="/account">Sign in</Link> as an admin.</p>
   if (!profile.is_admin) return <p>Admins only.</p>
-  const TABS = [['games', 'Games & overrides'], ['prizes', 'Prize bank'], ['ads', 'Featured ads'], ['invoices', 'Invoices'], ['billing', 'Billing & codes'], ['messages', 'Bulk messages'], ['markets', 'Markets'], ['stops', 'Stops Along the Way'], ['reviews', 'Moderation'], ['team', 'Admin team'], ['log', 'Activity log']]
+  const TABS = [['games', 'Games & overrides'], ['prizes', 'Prize bank'], ['ads', 'Featured ads'], ['invoices', 'Invoices'], ['billing', 'Billing & codes'], ['help', 'Help desk'], ['messages', 'Bulk messages'], ['markets', 'Markets'], ['stops', 'Stops Along the Way'], ['reviews', 'Moderation'], ['team', 'Admin team'], ['log', 'Activity log']]
   return (
     <div className="stack">
       <h1>Company admin</h1>
@@ -33,6 +34,7 @@ export default function Admin() {
       {tab === 'ads' && <AdsAdmin />}
       {tab === 'invoices' && <InvoicesAdmin />}
       {tab === 'billing' && <BillingAdmin />}
+      {tab === 'help' && <HelpDeskAdmin />}
       {tab === 'team' && <TeamAdmin />}
       {tab === 'messages' && <MessagesAdmin />}
       {tab === 'markets' && <MarketsAdmin />}

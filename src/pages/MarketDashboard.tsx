@@ -4,6 +4,7 @@ import MapView from '../components/MapView'
 import Subscribe from '../components/Subscribe'
 import { OwnerCustomers, OwnerMessages, OwnerReports } from '../components/OwnerTools'
 import { OwnerInvoices } from '../components/Invoices'
+import { OwnerHelp } from '../components/HelpDesk'
 import AdRequest from '../components/AdRequest'
 import { Msg } from '../components/ui'
 import { PILOT_STATES } from '../lib/config'
@@ -133,7 +134,7 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
   const fld = (k: keyof Market, l: string, type = 'text') => (
     <label>{l}<input type={type} value={(f[k] as string | number | null) ?? ''} onChange={(e) => setF({ ...f, [k]: type === 'number' ? (e.target.value ? Number(e.target.value) : null) : e.target.value })} /></label>
   )
-  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['hours', 'Hours'], ['vendors', 'Storefronts'], ['settings', 'Settings & PIN'], ['reports', 'Reports'], ['customers', 'Customers'], ['messages', 'Messages'], ['ads', 'Featured ad'], ['invoices', 'Invoices'], ['billing', 'Subscription']]
+  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['hours', 'Hours'], ['vendors', 'Storefronts'], ['settings', 'Settings & PIN'], ['reports', 'Reports'], ['customers', 'Customers'], ['messages', 'Messages'], ['ads', 'Featured ad'], ['invoices', 'Invoices'], ['billing', 'Subscription'], ['help', 'Help']]
 
   return (
     <div className="card">
@@ -247,6 +248,7 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
       {tab === 'reports' && <OwnerReports type="market" id={m.id} name={m.name} />}
       {tab === 'customers' && <OwnerCustomers type="market" id={m.id} name={m.name} />}
       {tab === 'messages' && <OwnerMessages type="market" id={m.id} name={m.name} />}
+      {tab === 'help' && <OwnerHelp type="market" id={m.id} />}
       {tab === 'invoices' && <OwnerInvoices type="market" id={m.id} />}
       {tab === 'ads' && <AdRequest type="market" ownerId={m.id} ownerName={m.name} />}
       {tab === 'billing' && <Subscribe kind="market" email={session?.user.email} acct={m} onChange={onChange} />}
