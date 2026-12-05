@@ -30,6 +30,9 @@ img { max-width: 100%; }
 .badge { background: var(--coral); color: #fff; border-radius: 999px; font-size: .72rem; padding: 0 .45rem; font-weight: 700; }
 main { max-width: 1120px; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
 .footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 2rem 1rem; }
+.social-links { display: flex; justify-content: center; gap: .6rem; margin-bottom: .9rem; }
+.social-link { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--teal); color: #fff; transition: background .15s; }
+.social-link:hover, .social-link:focus-visible { background: var(--coral); color: #fff; }
 
 /* building blocks */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; }

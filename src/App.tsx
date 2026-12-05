@@ -1,5 +1,5 @@
 import { NavLink, Route, Routes, useNavigate } from 'react-router-dom'
-import { LogoMark } from './components/ui'
+import { LogoMark, SocialLinks } from './components/ui'
 import { useApp } from './lib/state'
 import { isConfigured, supabase } from './lib/supabase'
 import Home from './pages/Home'
@@ -83,6 +83,7 @@ export default function App() {
         </Routes>
       </main>
       <footer className="footer no-print">
+        <SocialLinks />
         Treasure Route prototype · a Simmons &amp; Griffin Ventures division ·{' '}
         <NavLink to="/help">Help &amp; FAQ</NavLink> · <NavLink to="/redeem">Clerk redemption</NavLink> · <NavLink to="/legal/stops-agreement">Stops gift agreement</NavLink>
       </footer>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
+import { SOCIAL_PROFILES, type SocialNetwork } from '../lib/social'
 
 /** The Dotted Trail logo: trail, little pickup and X. */
 export function LogoMark({ size = 40 }: { size?: number }) {
@@ -89,4 +90,28 @@ export function FoodBadges({ refreshments, food, notes, compact }: { refreshment
     {refreshments && <span className="pill food" title={notes ?? 'Drinks or vending machines'} aria-label="Drinks or vending machines"><span aria-hidden="true">🥤</span>{compact ? '' : ' Drinks & vending'}</span>}
     {food && <span className="pill food" title={notes ?? 'Restaurant, snack bar or coffee shop'} aria-label="Restaurant, snack bar or coffee shop"><span aria-hidden="true">☕</span>{compact ? '' : ' Food & coffee'}</span>}
   </>
+}
+
+const SOCIAL_ICON_PATHS: Record<SocialNetwork, string> = {
+  facebook: 'M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8.1v3h2.5V21h2.9z',
+  instagram: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 7.4a2.9 2.9 0 1 1 0-5.8 2.9 2.9 0 0 1 0 5.8zM16.8 6.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5zm0 1.6A3.4 3.4 0 0 0 4.6 8v8A3.4 3.4 0 0 0 8 19.4h8a3.4 3.4 0 0 0 3.4-3.4V8A3.4 3.4 0 0 0 16 4.6H8z',
+  tiktok: 'M16.5 3h-3v12.2a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.6a5.7 5.7 0 1 0 4.8 5.6V9.1a7 7 0 0 0 3.9 1.2V7.3a3.9 3.9 0 0 1-3.9-3.9V3z',
+  youtube: 'M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15V9l5.2 3L10 15z',
+  x: 'M17.8 3h3l-6.6 7.6L22 21h-6.1l-4.8-6.3L5.6 21h-3l7.1-8.1L2.2 3h6.2l4.3 5.7L17.8 3zm-1 16.2h1.7L7.3 4.7H5.5l11.3 14.5z',
+  pinterest: 'M12 2a10 10 0 0 0-3.6 19.3c-.1-.8-.2-2 0-2.9l1.2-5s-.3-.6-.3-1.5c0-1.4.8-2.4 1.8-2.4.9 0 1.3.6 1.3 1.4 0 .9-.6 2.2-.9 3.4-.2 1 .5 1.9 1.6 1.9 1.9 0 3.3-2 3.3-4.8 0-2.5-1.8-4.3-4.4-4.3-3 0-4.8 2.3-4.8 4.6 0 .9.4 1.9.8 2.4l.1.4-.3 1.2c0 .2-.2.3-.4.2-1.4-.7-2.2-2.7-2.2-4.3 0-3.5 2.5-6.7 7.3-6.7 3.8 0 6.8 2.7 6.8 6.4 0 3.8-2.4 6.9-5.8 6.9-1.1 0-2.2-.6-2.6-1.3l-.7 2.7c-.3 1-1 2.2-1.4 2.9A10 10 0 1 0 12 2z',
+}
+
+/** Round icon links to Treasure Route's social profiles. */
+export function SocialLinks() {
+  if (SOCIAL_PROFILES.length === 0) return null
+  return (
+    <nav className="social-links" aria-label="Follow Treasure Route">
+      {SOCIAL_PROFILES.map((p) => (
+        <a key={p.network} href={p.url} target="_blank" rel="noopener noreferrer" className="social-link"
+          aria-label={`Treasure Route on ${p.label}`} title={p.label}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={SOCIAL_ICON_PATHS[p.network]} fill="currentColor" /></svg>
+        </a>
+      ))}
+    </nav>
+  )
 }
