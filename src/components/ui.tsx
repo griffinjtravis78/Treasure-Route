@@ -73,3 +73,12 @@ export function Msg({ text, kind = 'info' }: { text: string | null; kind?: 'info
   if (!text) return null
   return <div className={`notice ${kind === 'error' ? 'error' : kind === 'warn' ? 'warn' : ''}`} role="status">{text}</div>
 }
+
+/** International Symbol of Access, shown when a Market says it is wheelchair accessible. */
+export function AccessibleBadge({ notes, compact }: { notes?: string | null; compact?: boolean }) {
+  return (
+    <span className="pill access" title={notes ?? 'Wheelchair accessible'} aria-label="Wheelchair accessible">
+      <span aria-hidden="true">♿</span>{compact ? '' : ' Wheelchair accessible'}
+    </span>
+  )
+}

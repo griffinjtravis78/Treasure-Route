@@ -123,3 +123,5 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 .bingo-sq.on { background: var(--coral-soft); }
 .bingo-sq.free { background: var(--teal-soft); color: var(--teal-dark); }
 .bingo-sq .stamp { position: absolute; top: 4px; right: 6px; color: var(--coral); font-weight: 800; font-size: 1.1rem; }
+
+.pill.access { background: #1f5fa8; color: #fff; }

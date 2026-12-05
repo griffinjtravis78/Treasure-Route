@@ -104,8 +104,8 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
 
   async function saveProfile(e: FormEvent) {
     e.preventDefault()
-    const { name, street, city, state, zip, website, email, phone, sq_ft, vendor_count, photo_url, allow_vendor_sales } = f
-    const { error } = await supabase.from('markets').update({ name, street, city, state, zip, website, email, phone, sq_ft, vendor_count, photo_url, allow_vendor_sales }).eq('id', m.id)
+    const { name, street, city, state, zip, website, email, phone, sq_ft, vendor_count, photo_url, allow_vendor_sales, wheelchair_accessible, accessibility_notes } = f
+    const { error } = await supabase.from('markets').update({ name, street, city, state, zip, website, email, phone, sq_ft, vendor_count, photo_url, allow_vendor_sales, wheelchair_accessible, accessibility_notes: accessibility_notes || null }).eq('id', m.id)
     if (error) fail(error); else { ok('Saved.'); await onChange() }
   }
   async function saveHours() {
@@ -155,6 +155,19 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
       {tab === 'profile' && (
         <form className="stack" onSubmit={saveProfile}>
           <div className="form-grid">{fld('name', 'Market name')}{fld('street', 'Street')}{fld('city', 'City')}{fld('state', 'State')}{fld('zip', 'Zip')}{fld('website', 'Website')}{fld('email', 'Email')}{fld('phone', 'Phone')}{fld('sq_ft', 'Square footage', 'number')}{fld('vendor_count', 'Number of vendors', 'number')}{fld('photo_url', 'Storefront photo link (recommended)')}</div>
+          <fieldset className="stack" style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '.75rem' }}>
+            <legend><span aria-hidden="true">♿</span> Accessibility</legend>
+            <label>Is your Market wheelchair accessible?
+              <select value={f.wheelchair_accessible == null ? '' : f.wheelchair_accessible ? 'yes' : 'no'}
+                onChange={(e) => setF({ ...f, wheelchair_accessible: e.target.value === '' ? null : e.target.value === 'yes' })}>
+                <option value="">Not stated</option>
+                <option value="yes">Yes: shoppers using a wheelchair can enter and get around</option>
+                <option value="no">No, or only partly</option>
+              </select></label>
+            <label>Details for shoppers (optional, 300 characters)
+              <input maxLength={300} value={f.accessibility_notes ?? ''} onChange={(e) => setF({ ...f, accessibility_notes: e.target.value })} placeholder="e.g. Ramp at the side door; accessible restroom; some aisles narrow" /></label>
+            <p className="small muted" style={{ margin: 0 }}>When you choose Yes, your Market shows the ♿ icon and appears when shoppers filter for wheelchair-accessible Markets. Only choose Yes if it is true for your building.</p>
+          </fieldset>
           <button type="submit">Save profile</button>
         </form>
       )}
