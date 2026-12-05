@@ -213,15 +213,19 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
                   <td>{c.used_at ? `Used ${shortDate(c.used_at)}` : new Date(c.expires_at) < new Date() ? 'Expired' : `Open until ${shortDate(c.expires_at)}`}</td></tr>))}</tbody></table></div>
           )}
           <h3>Storefronts ({booths.filter((b) => b.status === 'active').length})</h3>
+          <p className="small muted" style={{ margin: 0 }}>Each booth pays Treasure Route for its own listing, so you can remove a booth only after its service has ended. To report a problem booth, contact Treasure Route.</p>
           <div className="table-wrap"><table>
-            <thead><tr><th>Booth</th><th>Storefront</th><th>Owner (private)</th><th>Tax # / EIN (private)</th><th></th></tr></thead>
+            <thead><tr><th>Booth</th><th>Storefront</th><th>Owner (private)</th><th>Tax # / EIN (private)</th><th>Service</th></tr></thead>
             <tbody>{booths.filter((b) => b.status === 'active').map((b) => {
               const p = priv.find((x) => x.storefront_id === b.id)
               return (
                 <tr key={b.id}><td>{b.booth_number}</td><td><Link to={`/storefront/${b.id}`}>{b.name}</Link></td>
                   <td className="small">{p ? <>{p.first_name} {p.last_name}<br />{p.email}<br />{p.phone}</> : <span className="muted">Not on file</span>}</td>
                   <td className="small">{p?.sales_tax_number ?? '—'} / {p?.ein ?? '—'}</td>
-                  <td><button className="ghost" onClick={() => remove(b)}>Remove</button></td></tr>)
+                  <td className="small">{['lapsed', 'canceled'].includes(b.subscription_status)
+                    ? <>Service ended<br /><button className="ghost" onClick={() => remove(b)}>Remove</button></>
+                    : b.subscription_status === 'past_due' ? <span title="Booths can be removed only after their service ends">Payment due (7-day window)</span>
+                    : <span className="muted" title="Booths can be removed only after their service ends">Active</span>}</td></tr>)
             })}</tbody>
           </table></div>
         </div>
