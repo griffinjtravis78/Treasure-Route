@@ -1,3 +1,4 @@
+import { isPaused } from './Subscribe'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../lib/state'
@@ -26,11 +27,12 @@ export default function AdCarousel({ near }: { near: LatLng | null }) {
   useEffect(() => { supabase.from('ads').select('*').then(({ data }) => setAds((data ?? []) as Ad[])) }, [])
 
   const slides = useMemo(() => {
-    const local = ads.filter((a) => a.owner_type !== 'house' && (!near || a.area_lat == null || a.area_lng == null || miles(near, { lat: a.area_lat, lng: a.area_lng }) <= a.radius_mi))
+    const listed = (a: Ad) => a.owner_type === 'market' ? !isPaused(dir.markets.find((m) => m.id === a.market_id)?.subscription_status ?? '') : a.owner_type === 'storefront' ? dir.storefronts.some((s) => s.id === a.storefront_id) : true
+    const local = ads.filter((a) => a.owner_type !== 'house' && listed(a) && (!near || a.area_lat == null || a.area_lng == null || miles(near, { lat: a.area_lat, lng: a.area_lng }) <= a.radius_mi))
     const shuffled = [...local].sort(() => Math.random() - 0.5).slice(0, 5)
     const house = ads.filter((a) => a.owner_type === 'house')
     return [...shuffled, ...house].slice(0, Math.max(3, shuffled.length))
-  }, [ads, near?.lat, near?.lng]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ads, near?.lat, near?.lng, dir.markets, dir.storefronts]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const n = slides.length
   useEffect(() => { if (i >= n) setI(0) }, [n, i])

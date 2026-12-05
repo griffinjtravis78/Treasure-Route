@@ -1,3 +1,4 @@
+import { isPaused } from '../components/Subscribe'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import MapView from '../components/MapView'
@@ -21,6 +22,13 @@ export default function MarketPage() {
   if (!m) return <p>Market not found. <Link to="/">Back to the map</Link></p>
 
   const booths = dir.storefronts.filter((s) => s.market_id === m.id)
+  if (isPaused(m.subscription_status) && m.owner_id !== session?.user.id) return (
+    <div className="stack">
+      <h1>{m.name}</h1>
+      <p className="muted">This Market isn't listed on Treasure Route right now.{booths.length ? ' These booths here still are:' : ''}</p>
+      {booths.length > 0 && <div className="grid">{booths.map((b) => <Link key={b.id} className="card" to={`/storefront/${b.id}`}><strong>{b.name}</strong>{b.booth_number && <div className="small muted">Booth {b.booth_number}</div>}</Link>)}</div>}
+      <Link to="/">Back to the map</Link>
+    </div>)
   const hours = DAYS.map((d, i) => ({ d, h: dir.hours.find((x) => x.market_id === m.id && x.day === i) }))
   const r = ratings[m.id]
   const inRoute = route.some((x) => x.id === m.id)

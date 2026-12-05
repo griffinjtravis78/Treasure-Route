@@ -1,3 +1,4 @@
+import { isPaused } from '../components/Subscribe'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MapView, { type Bounds, type Pin } from '../components/MapView'
@@ -44,7 +45,7 @@ export default function Home() {
     )
   }
 
-  const visibleMarkets = dir.markets.filter((m) => m.status === 'approved' || m.status === 'unclaimed')
+  const visibleMarkets = dir.markets.filter((m) => (m.status === 'approved' || m.status === 'unclaimed') && !isPaused(m.subscription_status))
 
   // which storefronts match keyword / category
   const sfMatch = useMemo(() => {

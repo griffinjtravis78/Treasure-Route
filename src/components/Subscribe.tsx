@@ -1,20 +1,79 @@
-import { PAYMENT_LINKS, PRICES } from '../lib/config'
+import { useState } from 'react'
+import { PRICES, SETUP_FEE, SUB_LINKS } from '../lib/config'
+import { errText, supabase } from '../lib/supabase'
+import { Msg } from './ui'
 
-/** Stripe Payment Links in test mode. Use card 4242 4242 4242 4242, any future date, any CVC. */
-export default function Subscribe({ kind, email, refId, founding }: { kind: 'market' | 'storefront'; email?: string; refId: string; founding?: boolean }) {
-  const q = `?client_reference_id=${encodeURIComponent(refId)}${email ? `&prefilled_email=${encodeURIComponent(email)}` : ''}`
+type Acct = { id: string; subscription_status: string; plan: string | null; past_due_since: string | null; setup_fee_due: boolean; bonus_month_pending: boolean; founding?: boolean }
+
+export const isPaused = (status: string) => status === 'past_due' || status === 'lapsed' || status === 'canceled'
+const fmt = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+
+/** Subscription panel for a Market or Storefront owner: status, plans, the 7-day window and the day-6 offer. */
+export default function Subscribe({ kind, email, acct, onChange }: { kind: 'market' | 'storefront'; email?: string; acct: Acct; onChange?: () => void }) {
+  const [code, setCode] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const q = `?client_reference_id=${encodeURIComponent(acct.id)}${email ? `&prefilled_email=${encodeURIComponent(email)}` : ''}`
+  const st = acct.subscription_status
+  const needsFee = acct.setup_fee_due || st === 'lapsed' || st === 'canceled'
+  const L = needsFee ? SUB_LINKS.setup : SUB_LINKS.renew
+  const fee = SETUP_FEE[kind].toFixed(2)
   const plans = kind === 'market'
-    ? [{ label: `$${PRICES.marketMonthly}/month`, url: PAYMENT_LINKS.marketMonthly }, { label: `$${PRICES.marketAnnual}/year (2 months free)`, url: PAYMENT_LINKS.marketAnnual }]
-    : founding
-      ? [{ label: `Founding rate $${PRICES.storefrontFounding}/month, locked for life`, url: PAYMENT_LINKS.storefrontFounding }, { label: `$${PRICES.storefrontAnnual}/year`, url: PAYMENT_LINKS.storefrontAnnual }]
-      : [{ label: `$${PRICES.storefrontMonthly}/month`, url: PAYMENT_LINKS.storefrontMonthly }, { label: `$${PRICES.storefrontAnnual}/year (2 months free)`, url: PAYMENT_LINKS.storefrontAnnual }]
+    ? [{ label: `$${PRICES.marketMonthly}/month`, url: L.marketMonthly }, { label: `$${PRICES.marketAnnual}/year (2 months free)`, url: L.marketAnnual }]
+    : acct.founding
+      ? [{ label: `Founding rate $${PRICES.storefrontFounding}/month, locked for life`, url: L.storefrontFounding }, { label: `$${PRICES.storefrontAnnual}/year`, url: L.storefrontAnnual }]
+      : [{ label: `$${PRICES.storefrontMonthly}/month`, url: L.storefrontMonthly }, { label: `$${PRICES.storefrontAnnual}/year (2 months free)`, url: L.storefrontAnnual }]
+
+  const since = acct.past_due_since ? new Date(acct.past_due_since) : null
+  const deadline = since ? new Date(since.getTime() + 7 * 864e5) : null
+  const day = since ? Math.floor((Date.now() - since.getTime()) / 864e5) + 1 : 0
+  const daysLeft = deadline ? Math.max(0, Math.ceil((deadline.getTime() - Date.now()) / 864e5)) : 0
+  const offerOpen = st === 'past_due' && day >= 6
+
+  async function redeem() {
+    setErr(null); setBusy(true)
+    const { error } = await supabase.rpc('redeem_bonus_month', { p_type: kind, p_id: acct.id, p_code: code })
+    setBusy(false)
+    if (error) setErr(errText(error)); else { setCode(''); onChange?.() }
+  }
+
   return (
     <div className="stack">
-      <p className="small muted">Founding members get 3 months free. Choose a plan to start billing after that.</p>
-      {plans.map((p) => p.url
-        ? <a key={p.label} className="btn secondary" href={p.url + q} target="_blank" rel="noreferrer">{p.label}</a>
-        : <button key={p.label} className="secondary" disabled>{p.label} (payment link not set)</button>)}
-      <p className="small muted">Test mode: use card 4242 4242 4242 4242, any future date and any CVC. No real money moves.</p>
+      {new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('paid') === '1' && <Msg text="Thanks! Your payment went through. Your status updates here within a minute." />}
+      {st === 'past_due' && deadline && (
+        <div className="card stack" style={{ borderLeft: '4px solid var(--coral)' }}>
+          <h3 style={{ margin: 0 }}>Payment past due: your listing is paused</h3>
+          <p style={{ margin: 0 }}>{kind === 'market' ? 'Shoppers can’t see your Market right now. Your booths stay listed.' : 'Shoppers can’t see your Storefront right now.'}{' '}
+            Pay by <strong>{fmt(deadline)}</strong> ({daysLeft} {daysLeft === 1 ? 'day' : 'days'} left) to turn it back on with no setup fee. After that, the ${fee} setup fee applies to come back.</p>
+        </div>)}
+      {(st === 'lapsed' || st === 'canceled') && (
+        <div className="card stack" style={{ borderLeft: '4px solid var(--coral)' }}>
+          <h3 style={{ margin: 0 }}>Your service has ended</h3>
+          <p style={{ margin: 0 }}>Your information is saved. Choose a plan to come back. The one-time ${fee} setup fee applies; if Treasure Route gave you a code, enter it at checkout.</p>
+        </div>)}
+      {offerOpen && (
+        <div className="card stack" style={{ background: 'var(--teal-soft, #e6f4f1)' }}>
+          <h3 style={{ margin: 0 }}>Offer: yearly plan with month 13 free</h3>
+          {acct.bonus_month_pending ? <>
+            <p style={{ margin: 0 }}>Code accepted. Buy the yearly plan here and your first renewal moves out one month, so you get 13 months for the price of 12.</p>
+            <a className="btn coral" href={SUB_LINKS.bonus13[kind] + q} target="_blank" rel="noreferrer">Get the yearly plan + month 13 free (${kind === 'market' ? PRICES.marketAnnual : PRICES.storefrontAnnual})</a>
+          </> : <>
+            <p style={{ margin: 0 }}>Enter the code from your reminder (it's in your inbox) to unlock the offer.</p>
+            <div className="row" style={{ gap: '.5rem' }}>
+              <input aria-label="Offer code" placeholder="Code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} style={{ maxWidth: 200 }} />
+              <button disabled={busy || code.length < 3} onClick={redeem}>Apply code</button>
+            </div>
+          </>}
+          <Msg text={err} kind="error" />
+        </div>)}
+      <div className="card stack">
+        <h3 style={{ margin: 0 }}>{st === 'active' || st === 'trialing' ? 'Your plan' : 'Choose a plan'}</h3>
+        {(st === 'active' || st === 'trialing') && <p className="small" style={{ margin: 0 }}>Active on the {acct.plan === 'annual' ? 'yearly' : 'monthly'} plan. Thank you!</p>}
+        {plans.map((p) => <a key={p.label} className={`btn ${st === 'past_due' ? 'coral' : 'secondary'}`} href={p.url + q} target="_blank" rel="noreferrer">
+          {st === 'past_due' ? 'Pay now: ' : ''}{p.label}{needsFee ? ` + $${fee} one-time setup fee` : ''}</a>)}
+        <p className="small muted" style={{ margin: 0 }}>Have a promo code? Enter it on the checkout page under "Add promotion code".</p>
+        <p className="small muted" style={{ margin: 0 }}>Test mode: use card 4242 4242 4242 4242, any future date and any CVC. No real money moves.</p>
+      </div>
     </div>
   )
 }

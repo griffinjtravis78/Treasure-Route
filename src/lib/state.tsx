@@ -52,7 +52,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [m, h, s, st, c, sc] = await Promise.all([
       supabase.from('markets').select('*').order('name'),
       supabase.from('market_hours').select('*'),
-      supabase.from('storefronts').select('*').eq('status', 'active').order('name'),
+      supabase.from('storefronts').select('*').eq('status', 'active').not('subscription_status', 'in', '(past_due,lapsed,canceled)').order('name'),
       supabase.from('stops').select('*').eq('active', true),
       supabase.from('categories').select('*').order('name'),
       supabase.from('storefront_categories').select('*'),

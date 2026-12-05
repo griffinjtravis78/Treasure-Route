@@ -13,14 +13,14 @@ export type Market = {
   id: string; owner_id: string | null; name: string; street: string | null; city: string; state: string; zip: string | null
   website: string | null; email: string | null; phone: string | null; lat: number; lng: number
   sq_ft: number | null; vendor_count: number | null; photo_url: string | null
-  wheelchair_accessible: boolean | null; accessibility_notes: string | null; free_ad_used: boolean
+  wheelchair_accessible: boolean | null; accessibility_notes: string | null; past_due_since: string | null; setup_fee_due: boolean; bonus_month_pending: boolean
   status: 'unclaimed' | 'pending' | 'approved' | 'suspended'; allow_vendor_sales: boolean; qr_code: string
   plan: string | null; subscription_status: string
 }
 export type Hours = { market_id: string; day: number; open_time: string | null; close_time: string | null; closed: boolean }
 export type Storefront = {
   id: string; market_id: string; owner_id: string | null; name: string; booth_number: string | null
-  description: string | null; qr_code: string; status: string; founding: boolean; subscription_status: string
+  description: string | null; qr_code: string; status: string; founding: boolean; subscription_status: string; plan: string | null; past_due_since: string | null; setup_fee_due: boolean; bonus_month_pending: boolean
 }
 export type Product = { id: string; storefront_id: string; title: string; description: string | null; price: number | null; photo_url: string | null }
 export type Offer = {

@@ -212,7 +212,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
       {tab === 'messages' && <OwnerMessages type="storefront" id={s.id} name={s.name} />}
       {tab === 'invoices' && <OwnerInvoices type="storefront" id={s.id} />}
       {tab === 'ads' && <AdRequest type="storefront" ownerId={s.id} ownerName={s.name} />}
-      {tab === 'billing' && <Subscribe kind="storefront" email={session?.user.email} refId={s.id} founding={s.founding} />}
+      {tab === 'billing' && <Subscribe kind="storefront" email={session?.user.email} acct={s} onChange={onChange} />}
     </div>
   )
 }
