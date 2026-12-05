@@ -6,11 +6,11 @@ import { shortDate } from '../lib/util'
 import { Msg } from './ui'
 
 type MyAd = { id: string; headline: string; image_url: string | null; plan: string; price_cents: number; paid: boolean; status: string; review_note: string | null; starts_on: string; ends_on: string; views: number; clicks: number; route_adds: number }
-const PRICES = { storefront: { week: 10, month: 30, season: 75 }, market: { week: 25, month: 75, season: 180 } } as const
-const PLAN_LABEL = { week: '1 week', month: '1 month (30 days)', season: 'Season (90 days)' } as const
+const PRICES = { storefront: { week: 10, month: 32, season: 72 }, market: { week: 25, month: 80, season: 181 } } as const
+const PLAN_LABEL = { week: '7 days', month: '30 days (25% off)', season: '90 days (another 25% off)' } as const
 
 /** Featured ad request with thumbnail upload, for a Market or a Storefront owner. */
-export default function AdRequest({ type, ownerId, ownerName }: { type: 'market' | 'storefront'; ownerId: string; ownerName: string }) {
+export default function AdRequest({ type, ownerId, ownerName, freeWeek, onUsedFree }: { type: 'market' | 'storefront'; ownerId: string; ownerName: string; freeWeek?: boolean; onUsedFree?: () => void }) {
   const { session } = useApp()
   const today = new Date().toISOString().slice(0, 10)
   const [mine, setMine] = useState<MyAd[]>([])
@@ -31,7 +31,7 @@ export default function AdRequest({ type, ownerId, ownerName }: { type: 'market'
     e.preventDefault(); setErr(null); setMsg(null)
     const { error } = await supabase.rpc('request_ad', { p_type: type, p_owner_id: ownerId, p_headline: f.headline, p_body: f.body || null,
       p_image_url: img, p_plan: f.plan, p_radius: f.radius, p_start: f.start })
-    if (error) setErr(errText(error)); else { setMsg('Ad request sent. Treasure Route will review it and contact you about payment before it runs.'); setF({ ...f, headline: '', body: '' }); setImg(null); await load() }
+    if (error) setErr(errText(error)); else { if (f.plan === 'week' && freeWeek) onUsedFree?.(); setMsg('Ad request sent. Treasure Route will review it and contact you about payment before it runs.'); setF({ ...f, headline: '', body: '' }); setImg(null); await load() }
   }
   const status = (a: MyAd) => a.status === 'approved' && a.paid && today >= a.starts_on && today <= a.ends_on ? 'Running' : a.status === 'approved' && !a.paid ? 'Approved, waiting for payment' : a.status[0].toUpperCase() + a.status.slice(1)
 
@@ -52,11 +52,12 @@ export default function AdRequest({ type, ownerId, ownerName }: { type: 'market'
         <label>Text (140 characters)<input maxLength={140} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} placeholder="Farmhouse finds, old signs and tractor seats." /></label>
         <div className="form-grid">
           <label>Length<select value={f.plan} onChange={(e) => setF({ ...f, plan: e.target.value as keyof typeof PLAN_LABEL })}>
-            {(Object.keys(PLAN_LABEL) as (keyof typeof PLAN_LABEL)[]).map((k) => <option key={k} value={k}>{PLAN_LABEL[k]}: ${PRICES[type][k]}</option>)}</select></label>
+            {(Object.keys(PLAN_LABEL) as (keyof typeof PLAN_LABEL)[]).map((k) => <option key={k} value={k}>{PLAN_LABEL[k]}: {k === 'week' && freeWeek ? 'FREE (new Market)' : `$${PRICES[type][k]}`}</option>)}</select></label>
           <label>Show to shoppers within<select value={f.radius} onChange={(e) => setF({ ...f, radius: Number(e.target.value) })}>{[25, 50, 100, 200].map((r) => <option key={r} value={r}>{r} miles</option>)}</select></label>
           <label>Start date<input type="date" min={today} value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
         </div>
-        <button type="submit" disabled={busy}>Send ad request (${PRICES[type][f.plan]})</button>
+        {freeWeek && <Msg kind="info" text="Welcome offer: your first 7-day featured ad is free." />}
+        <button type="submit" disabled={busy}>Send ad request ({f.plan === 'week' && freeWeek ? 'free' : `$${PRICES[type][f.plan]}`})</button>
         <p className="small muted" style={{ margin: 0 }}>No charge until Treasure Route approves your ad. No false claims, alcohol, tobacco, weapons or adult content.</p>
       </form>
       {mine.length > 0 && (

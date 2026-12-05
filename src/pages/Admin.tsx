@@ -500,11 +500,11 @@ function TeamAdmin() {
   )
 }
 
-// Starting ad prices in cents: week (7 days), month (30 days), season (90 days).
+// Ad prices in cents: 7, 30 and 90 days. Each longer tier is 25% off the daily rate of the tier below.
 export const AD_PRICES: Record<'storefront' | 'stop' | 'market', Record<'week' | 'month' | 'season', number>> = {
-  storefront: { week: 1000, month: 3000, season: 7500 },
-  stop: { week: 1500, month: 4500, season: 11000 },
-  market: { week: 2500, month: 7500, season: 18000 },
+  storefront: { week: 1000, month: 3200, season: 7200 },
+  stop: { week: 1500, month: 4800, season: 10800 },
+  market: { week: 2500, month: 8000, season: 18100 },
 }
 const AD_DAYS = { week: 7, month: 30, season: 90 } as const
 
@@ -598,7 +598,7 @@ function AdsAdmin() {
           <label>Link (blank = their Treasure Route page)<input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} /></label>
           {f.type !== 'house' && <>
             <div className="form-grid">
-              <label>Length<select value={f.plan} onChange={(e) => setPlan(f.type, e.target.value as typeof f.plan)}><option value="week">1 week</option><option value="month">1 month (30 days)</option><option value="season">Season (90 days)</option></select></label>
+              <label>Length<select value={f.plan} onChange={(e) => setPlan(f.type, e.target.value as typeof f.plan)}><option value="week">7 days</option><option value="month">30 days (25% off)</option><option value="season">90 days (another 25% off)</option></select></label>
               <label>Show within<select value={f.radius} onChange={(e) => setF({ ...f, radius: Number(e.target.value) })}>{[25, 50, 100, 200].map((r) => <option key={r} value={r}>{r} miles</option>)}</select></label>
               <label>Starts<input type="date" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
               <label>Price ($)<input type="number" min={0} step="0.01" value={f.price} onChange={(e) => setF({ ...f, price: Number(e.target.value) })} /></label>

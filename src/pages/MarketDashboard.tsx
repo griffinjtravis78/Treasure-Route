@@ -226,7 +226,7 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
         </div>
       )}
 
-      {tab === 'ads' && <AdRequest type="market" ownerId={m.id} ownerName={m.name} />}
+      {tab === 'ads' && <AdRequest type="market" ownerId={m.id} ownerName={m.name} freeWeek={!m.free_ad_used} onUsedFree={onChange} />}
       {tab === 'billing' && <Subscribe kind="market" email={session?.user.email} refId={m.id} />}
     </div>
   )
