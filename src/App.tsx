@@ -15,6 +15,7 @@ import Redeem from './pages/Redeem'
 import MarketDashboard from './pages/MarketDashboard'
 import StorefrontDashboard from './pages/StorefrontDashboard'
 import PrintQr from './pages/PrintQr'
+import InvoicePage from './pages/InvoicePage'
 import Admin from './pages/Admin'
 import Help from './pages/Help'
 import Bingo from './pages/Bingo'
@@ -75,6 +76,7 @@ export default function App() {
           <Route path="/owner/market" element={<MarketDashboard />} />
           <Route path="/owner/storefront" element={<StorefrontDashboard />} />
           <Route path="/print/:kind/:id" element={<PrintQr />} />
+          <Route path="/invoice/:id" element={<InvoicePage />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/help" element={<Help />} />
           <Route path="*" element={<p>Page not found. <NavLink to="/">Back to the map</NavLink></p>} />

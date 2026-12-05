@@ -4,18 +4,10 @@ import { errText, supabase } from '../lib/supabase'
 import { uploadAdImage } from '../lib/upload'
 import { shortDate } from '../lib/util'
 import { Msg } from './ui'
+import { AD_PAY_LINKS as PAY_LINKS } from '../lib/config'
 
 type MyAd = { id: string; headline: string; image_url: string | null; plan: string; price_cents: number; paid: boolean; status: string; review_note: string | null; starts_on: string; ends_on: string; views: number; clicks: number; route_adds: number }
 const PRICES = { storefront: { week: 10, month: 32, season: 75 }, market: { week: 25, month: 80, season: 190 } } as const
-/** Stripe payment links by price in cents (test mode for now). */
-const PAY_LINKS: Record<number, string> = {
-  1000: 'https://buy.stripe.com/test_6oUaEY8ANdKX9phgDv6g805',
-  3200: 'https://buy.stripe.com/test_fZu4gA8ANfT5eJB4UN6g806',
-  7500: 'https://buy.stripe.com/test_4gM4gAeZb36jdFxdrj6g807',
-  2500: 'https://buy.stripe.com/test_6oU9AU6sF0Yb8ld9b36g808',
-  8000: 'https://buy.stripe.com/test_5kQ4gA18lgX9dFx72V6g809',
-  19000: 'https://buy.stripe.com/test_aFa00k3gtayL6d51IB6g80a',
-}
 const PLAN_LABEL = { week: '7 days', month: '30 days (25% off)', season: '90 days (40% off)' } as const
 
 /** Featured ad request with thumbnail upload, for a Market or a Storefront owner. */

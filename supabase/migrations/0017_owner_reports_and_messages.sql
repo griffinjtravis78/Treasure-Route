@@ -219,9 +219,9 @@ begin
           'views', coalesce((select sum(views) from public.ad_stats s where s.ad_id = a.id), 0),
           'clicks', coalesce((select sum(clicks) from public.ad_stats s where s.ad_id = a.id), 0),
           'route_adds', coalesce((select sum(route_adds) from public.ad_stats s where s.ad_id = a.id), 0)) order by a.starts_on desc)
-        from public.ads a where a.owner_type = p_type and coalesce(a.market_id, a.storefront_id) = p_id
+        from public.ads a where a.owner_type = p_type and (case when p_type = 'market' then a.market_id else a.storefront_id end) = p_id
           and a.starts_on <= p_to and a.ends_on >= p_from), '[]'::jsonb),
-    'ad_spend_cents', (select coalesce(sum(price_cents), 0) from public.ads a where a.owner_type = p_type and coalesce(a.market_id, a.storefront_id) = p_id
+    'ad_spend_cents', (select coalesce(sum(price_cents), 0) from public.ads a where a.owner_type = p_type and (case when p_type = 'market' then a.market_id else a.storefront_id end) = p_id
           and a.paid and a.starts_on <= p_to and a.ends_on >= p_from),
     'subscription', (select jsonb_build_object('plan', plan, 'status', subscription_status) from public.markets where p_type = 'market' and id = p_id
                      union all select jsonb_build_object('plan', plan, 'status', subscription_status) from public.storefronts where p_type = 'storefront' and id = p_id limit 1),

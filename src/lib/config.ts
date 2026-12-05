@@ -24,3 +24,16 @@ export function redeemUrl(serial: string) {
   const base = window.location.origin + window.location.pathname
   return `${base}#/redeem/${encodeURIComponent(serial)}`
 }
+
+/** Stripe payment links by price in cents (test mode for now). */
+export const AD_PAY_LINKS: Record<number, string> = {
+  1000: 'https://buy.stripe.com/test_6oUaEY8ANdKX9phgDv6g805',
+  3200: 'https://buy.stripe.com/test_fZu4gA8ANfT5eJB4UN6g806',
+  7500: 'https://buy.stripe.com/test_4gM4gAeZb36jdFxdrj6g807',
+  2500: 'https://buy.stripe.com/test_6oU9AU6sF0Yb8ld9b36g808',
+  8000: 'https://buy.stripe.com/test_5kQ4gA18lgX9dFx72V6g809',
+  19000: 'https://buy.stripe.com/test_aFa00k3gtayL6d51IB6g80a',
+}
+
+/** Who invoices come from. Add a mailing address once you have one. */
+export const BILLING_FROM = { name: 'Treasure Route', company: 'a division of Simmons & Griffin Ventures', address: '' }
