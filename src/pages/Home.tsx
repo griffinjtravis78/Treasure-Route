@@ -172,7 +172,7 @@ export default function Home() {
                   const hits = sfMatch.filter((s) => s.market_id === m.id)
                   return (
                     <article key={m.id} className="market-row">
-                      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: '.4rem' }}>
+                      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: '.4rem', flexWrap: 'nowrap' }}>
                         <div style={{ minWidth: 0 }}>
                           <Link to={`/market/${m.id}`} className="market-name">{m.name}</Link>
                           <div className="small muted">{isOpenNow(dir.hours, m.id) ? <span className="open-dot">Open now</span> : 'Closed now'}{dist != null && ` · ${dist.toFixed(0)} mi`}{r?.count ? ` · ★ ${r.avg.toFixed(1)} (${r.count})` : ''}</div>
