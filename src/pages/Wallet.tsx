@@ -33,6 +33,8 @@ export default function Wallet() {
     return { name: s ? s.name : m?.name ?? 'the business', phone: m?.phone ?? null }
   }
   const where = (c: Coupon) => {
+    const st = dir.stops.find((x) => x.id === c.stop_id)
+    if (st) return `${st.name}${st.street ? `, ${st.street}` : ''}${st.city ? `, ${st.city}` : ''} (Stop Along the Way)`
     const s = dir.storefronts.find((x) => x.id === c.storefront_id)
     const m = dir.markets.find((x) => x.id === c.market_id)
     return s ? `${s.name}, Booth ${s.booth_number} · ${m?.name ?? ''}` : m?.name ?? ''

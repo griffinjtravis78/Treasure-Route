@@ -11,6 +11,7 @@ type LogRow = { id: string; action: string; reason: string | null; details: Reco
 type MsgRow = { id: string; audience: string; audience_detail: string | null; channels: string[]; title: string; body: string; sent_at: string; recipient_count: number }
 type Review = { id: string; market_id: string | null; storefront_id: string | null; stars: number; hidden: boolean; updated_at: string }
 type QueueRow = { place: number; name: string; status: string; finished_at: string; claim_deadline: string | null; skip_reason: string | null; coupon_serial: string | null }
+type Gift = { id: string; stop_id: string; title: string; status: 'available' | 'reserved' | 'awarded' | 'withdrawn'; game_id: string | null; coupon_serial: string | null; notes: string | null; added_at: string; awarded_at: string | null }
 type Wait = { id: string; market_name: string; city: string | null; state: string | null; email: string; created_at: string }
 
 export default function Admin() {
@@ -18,12 +19,14 @@ export default function Admin() {
   const [tab, setTab] = useState('games')
   if (!profile) return <p><Link to="/account">Sign in</Link> as an admin.</p>
   if (!profile.is_admin) return <p>Admins only.</p>
-  const TABS = [['games', 'Games & overrides'], ['messages', 'Bulk messages'], ['markets', 'Markets'], ['stops', 'Stops Along the Way'], ['reviews', 'Moderation'], ['log', 'Activity log']]
+  const TABS = [['games', 'Games & overrides'], ['prizes', 'Prize bank'], ['messages', 'Bulk messages'], ['markets', 'Markets'], ['stops', 'Stops Along the Way'], ['reviews', 'Moderation'], ['team', 'Admin team'], ['log', 'Activity log']]
   return (
     <div className="stack">
       <h1>Company admin</h1>
       <div className="tabs">{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === 'games' && <GamesAdmin />}
+      {tab === 'prizes' && <PrizeBankAdmin />}
+      {tab === 'team' && <TeamAdmin />}
       {tab === 'messages' && <MessagesAdmin />}
       {tab === 'markets' && <MarketsAdmin />}
       {tab === 'stops' && <StopsAdmin />}
@@ -52,24 +55,41 @@ function GamesAdmin() {
   const ok = (t: string) => { setErr(null); setMsg(t) }
   const fail = (e: unknown) => { setMsg(null); setErr(errText(e)) }
 
+  const [gifts, setGifts] = useState<Gift[]>([])
   const load = useCallback(async () => {
-    const [a, b] = await Promise.all([
+    const [a, b, c] = await Promise.all([
       supabase.from('games').select('*').order('game_date', { ascending: false }).limit(20),
       supabase.from('game_hints').select('*').order('release_at'),
+      supabase.from('prize_bank').select('*').in('status', ['available', 'reserved']).order('added_at'),
     ])
-    setGames((a.data ?? []) as Game[]); setHints((b.data ?? []) as Hint[])
+    setGames((a.data ?? []) as Game[]); setHints((b.data ?? []) as Hint[]); setGifts((c.data ?? []) as Gift[])
   }, [])
+  const available = gifts.filter((x) => x.status === 'available')
+  // one option per distinct gift title + stop, with how many are left
+  const giftChoices = Object.values(available.reduce<Record<string, { id: string; label: string; n: number }>>((acc, x) => {
+    const k = `${x.stop_id}|${x.title}`; acc[k] = acc[k] ? { ...acc[k], n: acc[k].n + 1 } : { id: x.id, label: x.title, n: 1 }; return acc
+  }, {}))
+  async function assign(game: Game, giftId: string) {
+    if (!giftId) return
+    const { error } = await supabase.rpc('admin_assign_gift', { p_game_id: game.id, p_gift_id: giftId })
+    if (error) fail(error); else { ok('Prize assigned from the bank.'); await load() }
+  }
   useEffect(() => { void load() }, [load])
 
   async function create(e: FormEvent) {
     e.preventDefault()
+    const gift = available.find((x) => x.id === g.prize)
+    if (!gift) { fail(new Error('Choose a gift from the prize bank. Add gifts on the Prize bank tab first.')); return }
     if (g.type === 'booth_bingo') {
-      const { error } = await supabase.rpc('admin_create_bingo', { p_market_id: g.market || null, p_date: g.date, p_start: new Date(g.start).toISOString(), p_end: new Date(g.end).toISOString(), p_prize: g.prize, p_pattern: g.pattern, p_require_location: g.loc, p_claim_minutes: g.claim })
-      if (error) fail(error); else { ok('Booth Bingo scheduled. Press Go live when it should start.'); await load() }
+      const { data, error } = await supabase.rpc('admin_create_bingo', { p_market_id: g.market || null, p_date: g.date, p_start: new Date(g.start).toISOString(), p_end: new Date(g.end).toISOString(), p_prize: gift.title, p_pattern: g.pattern, p_require_location: g.loc, p_claim_minutes: g.claim })
+      if (error) { fail(error); return }
+      const r = await supabase.rpc('admin_assign_gift', { p_game_id: data, p_gift_id: gift.id })
+      if (r.error) fail(r.error); else { ok('Booth Bingo scheduled with its prize. Press Go live when it should start.'); setG({ ...g, prize: '' }); await load() }
       return
     }
-    const { error } = await supabase.rpc('admin_create_game', { p_type: g.type, p_date: g.date, p_start: new Date(g.start).toISOString(), p_end: new Date(g.end).toISOString(), p_prize: g.prize, p_require_location: g.loc, p_storefront_id: g.pick || null })
-    if (error) fail(error); else { ok(g.pick ? 'Game scheduled with your chosen booth.' : 'Game scheduled. The randomizer picked a booth at a Market open that day.'); await load() }
+    const { data: newId, error } = await supabase.rpc('admin_create_game', { p_type: g.type, p_date: g.date, p_start: new Date(g.start).toISOString(), p_end: new Date(g.end).toISOString(), p_prize: gift.title, p_require_location: g.loc, p_storefront_id: g.pick || null })
+    if (!error) { const r = await supabase.rpc('admin_assign_gift', { p_game_id: newId, p_gift_id: gift.id }); if (r.error) { fail(r.error); return } }
+    if (error) fail(error); else { setG({ ...g, prize: '' }); ok(g.pick ? 'Game scheduled with your chosen booth.' : 'Game scheduled. The randomizer picked a booth at a Market open that day.'); await load() }
   }
   async function act(game: Game, action: string, extra: Record<string, unknown> = {}) {
     if (['cancel', 'void_win'].includes(action) && !confirm(`Are you sure? This will ${action === 'cancel' ? 'cancel the game' : 'void the win, expire the prize and redraw'}.`)) return
@@ -121,7 +141,11 @@ function GamesAdmin() {
               <td>{shortDate(x.game_date + 'T12:00')}</td><td>{x.game_type.replace(/_/g, ' ')}{x.market_id && <div className="small muted">{dir.markets.find((m) => m.id === x.market_id)?.name} · {x.pattern.replace('_', ' ')} · {x.claim_minutes} min to claim</div>}</td>
               <td><span className={`pill ${x.status === 'live' ? 'coral' : 'grey'}`}>{x.status}</span>{!x.require_location && <div className="small muted">location check off</div>}</td>
               <td className="small">{fmt(x.window_start)} – {fmt(x.window_end)}</td>
-              <td className="small">{x.prize_title}{x.winner_found_at && <div><strong>Won</strong> {fmt(x.winner_found_at)} at {sfName(x.winner_storefront_id)}</div>}
+              <td className="small">{x.prize_title ?? <strong>No prize yet</strong>}
+                {!['completed', 'cancelled'].includes(x.status) && giftChoices.length > 0 && <div><select aria-label="Assign or change prize" value="" onChange={(e) => assign(x, e.target.value)} style={{ marginTop: 4, maxWidth: 220 }}>
+                  <option value="">{x.prize_title ? 'Change prize…' : 'Assign a prize…'}</option>
+                  {giftChoices.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.n} left)</option>)}</select></div>}
+                {x.winner_found_at && <div><strong>Won</strong> {fmt(x.winner_found_at)} at {sfName(x.winner_storefront_id)}</div>}
                 {queues[x.id] && <div className="notice small" style={{ marginTop: 4 }}>{queues[x.id]!.length === 0 ? 'No one has finished yet.' : <ol style={{ margin: 0, paddingLeft: '1.1rem' }}>{queues[x.id]!.map((q) => <li key={q.place}>{q.name || 'Player'} · {q.status}{q.status === 'offered' && q.claim_deadline ? ` until ${fmt(q.claim_deadline)}` : ''}{q.skip_reason ? ` (${q.skip_reason})` : ''}{q.coupon_serial ? ` · ${q.coupon_serial}` : ''}</li>)}</ol>}</div>}
                 {secrets[x.id] && <div className="notice small" style={{ marginTop: 4 }}>Answer: {secrets[x.id]!.storefront}, Booth {secrets[x.id]!.booth}, {secrets[x.id]!.market}</div>}</td>
               <td><div className="row" style={{ gap: '.25rem' }}>
@@ -153,7 +177,9 @@ function GamesAdmin() {
             <label>Window opens<input type="datetime-local" value={g.start} onChange={(e) => setG({ ...g, start: e.target.value })} /></label>
             <label>Window closes<input type="datetime-local" value={g.end} onChange={(e) => setG({ ...g, end: e.target.value })} /></label>
           </div>
-          <label>Prize<input required value={g.prize} onChange={(e) => setG({ ...g, prize: e.target.value })} placeholder="$25 gift certificate from …" /></label>
+          <label>Prize from the prize bank (Stops Along the Way gifts)<select required value={g.prize} onChange={(e) => setG({ ...g, prize: e.target.value })}>
+            <option value="">{giftChoices.length ? 'Choose a gift…' : 'No gifts in the bank: add some on the Prize bank tab'}</option>
+            {giftChoices.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.n} left)</option>)}</select></label>
           {g.type === 'booth_bingo' ? <div className="form-grid">
             <label>Market<select required value={g.market} onChange={(e) => setG({ ...g, market: e.target.value })}>
               <option value="">Choose…</option>
@@ -368,5 +394,105 @@ function LogAdmin() {
       <thead><tr><th>When</th><th>Action</th><th>Reason</th><th>Details</th></tr></thead>
       <tbody>{rows.map((r) => <tr key={r.id}><td className="small">{new Date(r.created_at).toLocaleString()}</td><td>{r.action}</td><td>{r.reason}</td><td className="small serial">{JSON.stringify(r.details)}</td></tr>)}</tbody>
     </table></div>
+  )
+}
+
+function PrizeBankAdmin() {
+  const { dir } = useApp()
+  const [rows, setRows] = useState<Gift[]>([])
+  const [games, setGames] = useState<Game[]>([])
+  const [f, setF] = useState({ stop: '', title: '', qty: 1, notes: '' })
+  const [show, setShow] = useState<'open' | 'all'>('open')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const load = useCallback(async () => {
+    const [a, b] = await Promise.all([
+      supabase.from('prize_bank').select('*').order('added_at', { ascending: false }).limit(500),
+      supabase.from('games').select('*').order('game_date', { ascending: false }).limit(100),
+    ])
+    setRows((a.data ?? []) as Gift[]); setGames((b.data ?? []) as Game[])
+  }, [])
+  useEffect(() => { void load() }, [load])
+  const eligible = dir.stops.filter((s) => s.agreement_signed_at && s.digital_ok)
+  const notReady = dir.stops.filter((s) => !(s.agreement_signed_at && s.digital_ok))
+  const stopName = (id: string) => dir.stops.find((s) => s.id === id)?.name ?? 'Stop'
+  const gameLabel = (id: string | null) => { const g = games.find((x) => x.id === id); return g ? `${g.game_date} · ${g.game_type.replace(/_/g, ' ')}` : '' }
+  async function add(e: FormEvent) {
+    e.preventDefault(); setErr(null)
+    const { error } = await supabase.rpc('admin_add_gifts', { p_stop_id: f.stop, p_title: f.title || null, p_quantity: f.qty, p_notes: f.notes || null })
+    if (error) setErr(errText(error)); else { setMsg(`Added ${f.qty} gift${f.qty === 1 ? '' : 's'} to the bank.`); setF({ ...f, title: '', qty: 1, notes: '' }); await load() }
+  }
+  async function withdraw(id: string) {
+    const r = prompt('Why is this gift being withdrawn? (saved to the log)'); if (r === null) return
+    const { error } = await supabase.rpc('admin_withdraw_gift', { p_gift_id: id, p_reason: r || null })
+    if (error) setErr(errText(error)); else await load()
+  }
+  const count = (st: Gift['status']) => rows.filter((x) => x.status === st).length
+  const list = show === 'open' ? rows.filter((x) => x.status === 'available' || x.status === 'reserved') : rows
+  return (
+    <div className="stack">
+      <Msg text={msg} /><Msg text={err} kind="error" />
+      <div className="card"><div className="row" style={{ gap: '1.5rem', flexWrap: 'wrap' }}>
+        {([['Available', 'available'], ['Assigned to a game', 'reserved'], ['Awarded', 'awarded'], ['Withdrawn', 'withdrawn']] as const).map(([l, k]) =>
+          <div key={k}><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{count(k)}</div><div className="small muted">{l}</div></div>)}
+      </div></div>
+      <div className="split">
+        <div className="main-col card stack">
+          <div className="row" style={{ justifyContent: 'space-between' }}><h3 style={{ margin: 0 }}>Gifts</h3>
+            <select value={show} onChange={(e) => setShow(e.target.value as 'open' | 'all')} aria-label="Show"><option value="open">Available and assigned</option><option value="all">All, including awarded</option></select></div>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Gift</th><th>Stop</th><th>Status</th><th>Game / winner serial</th><th></th></tr></thead>
+            <tbody>{list.map((x) => <tr key={x.id}><td>{x.title}{x.notes && <div className="small muted">{x.notes}</div>}</td><td className="small">{stopName(x.stop_id)}</td>
+              <td><span className={`pill ${x.status === 'available' ? '' : x.status === 'reserved' ? 'coral' : 'grey'}`}>{x.status === 'reserved' ? 'assigned' : x.status}</span></td>
+              <td className="small">{gameLabel(x.game_id)}{x.coupon_serial && <div className="serial">{x.coupon_serial}</div>}</td>
+              <td>{x.status === 'available' && <button className="ghost" onClick={() => withdraw(x.id)}>Withdraw</button>}</td></tr>)}</tbody>
+          </table></div>
+          {list.length === 0 && <p className="muted">No gifts yet.</p>}
+        </div>
+        <form className="side-col card stack" onSubmit={add}>
+          <h3 style={{ margin: 0 }}>Add pre-authorized gifts</h3>
+          <p className="small muted" style={{ margin: 0 }}>Only Stops with a signed gift agreement that allows digital gifts can add to the bank.</p>
+          <label>Stop<select required value={f.stop} onChange={(e) => { const st = dir.stops.find((s) => s.id === e.target.value); setF({ ...f, stop: e.target.value, title: st ? `${st.certificate_value ?? 'Gift certificate'} from ${st.name}` : '' }) }}>
+            <option value="">Choose…</option>{eligible.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.city})</option>)}</select></label>
+          <label>Gift title<input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="$20 gift certificate from …" /></label>
+          <label>How many<input type="number" min={1} max={50} value={f.qty} onChange={(e) => setF({ ...f, qty: Number(e.target.value) })} /></label>
+          <label>Notes (optional)<input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="e.g. January pledge" /></label>
+          <button type="submit" disabled={!f.stop}>Add to bank</button>
+          {notReady.length > 0 && <p className="small muted" style={{ margin: 0 }}>Not ready yet: {notReady.map((s) => s.name).join(', ')}. Record their gift agreement (with digital permission) on the Stops tab.</p>}
+        </form>
+      </div>
+    </div>
+  )
+}
+
+function TeamAdmin() {
+  const [admins, setAdmins] = useState<{ email: string; name: string }[]>([])
+  const [email, setEmail] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const load = useCallback(async () => { const { data } = await supabase.rpc('admin_list_admins'); setAdmins((data ?? []) as { email: string; name: string }[]) }, [])
+  useEffect(() => { void load() }, [load])
+  async function set(e: string, make: boolean) {
+    setErr(null); setMsg(null)
+    if (!make && !confirm(`Remove admin access for ${e}?`)) return
+    const { error } = await supabase.rpc('admin_set_admin', { p_email: e, p_make_admin: make })
+    if (error) setErr(errText(error)); else { setMsg(make ? `${e} is now an admin.` : `${e} is no longer an admin.`); setEmail(''); await load() }
+  }
+  return (
+    <div className="split">
+      <div className="main-col card stack">
+        <h3 style={{ margin: 0 }}>Admins</h3>
+        <Msg text={msg} /><Msg text={err} kind="error" />
+        <div className="table-wrap"><table><thead><tr><th>Email</th><th>Name</th><th></th></tr></thead>
+          <tbody>{admins.map((a) => <tr key={a.email}><td>{a.email}</td><td>{a.name}</td><td><button className="ghost" onClick={() => set(a.email, false)}>Remove</button></td></tr>)}</tbody></table></div>
+      </div>
+      <form className="side-col card stack" onSubmit={(e) => { e.preventDefault(); void set(email, true) }}>
+        <h3 style={{ margin: 0 }}>Add an admin</h3>
+        <p className="small muted" style={{ margin: 0 }}>They need a Treasure Route account first: have them sign up on the Account page, then enter their email here.</p>
+        <label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <button type="submit">Make admin</button>
+        <p className="small muted" style={{ margin: 0 }}>Every grant and removal is saved to the Activity log.</p>
+      </form>
+    </div>
   )
 }
