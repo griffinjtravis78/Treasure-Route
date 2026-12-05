@@ -115,3 +115,11 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
   .map { height: 320px; }
   .print-page { width: 100%; padding: 1rem; min-height: auto; }
 }
+
+/* Booth Bingo card */
+.bingo { display: grid; gap: 6px; background: var(--teal); padding: 6px; border-radius: var(--radius); }
+.bingo-sq { position: relative; background: #fff; border-radius: 8px; min-height: 88px; padding: .45rem; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: .15rem; font-size: .85rem; line-height: 1.15; }
+.bingo-sq a { color: var(--ink); text-decoration: none; font-weight: 600; }
+.bingo-sq.on { background: var(--coral-soft); }
+.bingo-sq.free { background: var(--teal-soft); color: var(--teal-dark); }
+.bingo-sq .stamp { position: absolute; top: 4px; right: 6px; color: var(--coral); font-weight: 800; font-size: 1.1rem; }

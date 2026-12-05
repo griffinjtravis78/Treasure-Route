@@ -35,6 +35,7 @@ export type Coupon = {
 export type Game = {
   id: string; game_type: string; game_date: string; status: string; window_start: string | null; window_end: string | null
   prize_title: string | null; require_location: boolean; winner_user_id: string | null; winner_storefront_id: string | null; winner_found_at: string | null
+  market_id: string | null; pattern: string; claim_minutes: number
 }
 export type Category = { id: number; name: string }
 

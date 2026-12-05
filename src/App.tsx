@@ -17,6 +17,7 @@ import StorefrontDashboard from './pages/StorefrontDashboard'
 import PrintQr from './pages/PrintQr'
 import Admin from './pages/Admin'
 import Help from './pages/Help'
+import Bingo from './pages/Bingo'
 
 export default function App() {
   const { session, profile, unread, route } = useApp()
@@ -66,6 +67,7 @@ export default function App() {
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/account" element={<Account />} />
           <Route path="/games" element={<Games />} />
+          <Route path="/bingo/:id" element={<Bingo />} />
           <Route path="/redeem" element={<Redeem />} />
           <Route path="/redeem/:serial" element={<Redeem />} />
           <Route path="/owner/market" element={<MarketDashboard />} />

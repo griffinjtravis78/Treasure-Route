@@ -9,6 +9,7 @@ type Hint = { id: string; game_id: string; release_at: string; text: string }
 type LogRow = { id: string; action: string; reason: string | null; details: Record<string, unknown>; created_at: string }
 type MsgRow = { id: string; audience: string; audience_detail: string | null; channels: string[]; title: string; body: string; sent_at: string; recipient_count: number }
 type Review = { id: string; market_id: string | null; storefront_id: string | null; stars: number; hidden: boolean; updated_at: string }
+type QueueRow = { place: number; name: string; status: string; finished_at: string; claim_deadline: string | null; skip_reason: string | null; coupon_serial: string | null }
 type Wait = { id: string; market_name: string; city: string | null; state: string | null; email: string; created_at: string }
 
 export default function Admin() {
@@ -40,7 +41,8 @@ function GamesAdmin() {
   const [hints, setHints] = useState<Hint[]>([])
   const [secrets, setSecrets] = useState<Record<string, { storefront: string; booth: string; market: string } | null>>({})
   const sat = nextSaturday()
-  const [g, setG] = useState({ type: 'treasure_hunt', date: sat.toISOString().slice(0, 10), start: toLocalInput(new Date(sat.setHours(9, 0, 0, 0))), end: toLocalInput(new Date(sat.setHours(16, 0, 0, 0))), prize: '', loc: true, pick: '' })
+  const [g, setG] = useState({ type: 'treasure_hunt', date: sat.toISOString().slice(0, 10), start: toLocalInput(new Date(sat.setHours(9, 0, 0, 0))), end: toLocalInput(new Date(sat.setHours(16, 0, 0, 0))), prize: '', loc: true, pick: '', market: '', pattern: 'line', claim: 15 })
+  const [queues, setQueues] = useState<Record<string, QueueRow[] | undefined>>({})
   const [hint, setHint] = useState({ game: '', text: '', at: '', cats: [] as number[] })
   const [matchCount, setMatchCount] = useState<number | null>(null)
   const [reason, setReason] = useState('')
@@ -60,6 +62,11 @@ function GamesAdmin() {
 
   async function create(e: FormEvent) {
     e.preventDefault()
+    if (g.type === 'booth_bingo') {
+      const { error } = await supabase.rpc('admin_create_bingo', { p_market_id: g.market || null, p_date: g.date, p_start: new Date(g.start).toISOString(), p_end: new Date(g.end).toISOString(), p_prize: g.prize, p_pattern: g.pattern, p_require_location: g.loc, p_claim_minutes: g.claim })
+      if (error) fail(error); else { ok('Booth Bingo scheduled. Press Go live when it should start.'); await load() }
+      return
+    }
     const { error } = await supabase.rpc('admin_create_game', { p_type: g.type, p_date: g.date, p_start: new Date(g.start).toISOString(), p_end: new Date(g.end).toISOString(), p_prize: g.prize, p_require_location: g.loc, p_storefront_id: g.pick || null })
     if (error) fail(error); else { ok(g.pick ? 'Game scheduled with your chosen booth.' : 'Game scheduled. The randomizer picked a booth at a Market open that day.'); await load() }
   }
@@ -67,6 +74,15 @@ function GamesAdmin() {
     if (['cancel', 'void_win'].includes(action) && !confirm(`Are you sure? This will ${action === 'cancel' ? 'cancel the game' : 'void the win, expire the prize and redraw'}.`)) return
     const { error } = await supabase.rpc('admin_game_action', { p_game_id: game.id, p_action: action, p_reason: reason || null, ...extra })
     if (error) fail(error); else { ok(`Done: ${action.replace('_', ' ')}. Logged.`); setReason(''); await load(); setSecrets((s) => ({ ...s, [game.id]: undefined as never })) }
+  }
+  async function showQueue(game: Game) {
+    const { data, error } = await supabase.rpc('admin_bingo_queue', { p_game_id: game.id })
+    if (error) fail(error); else setQueues((q) => ({ ...q, [game.id]: data as QueueRow[] }))
+  }
+  async function skipClaimer(game: Game) {
+    if (!confirm('End the current winner\'s claim time now and offer the prize to the next finisher?')) return
+    const { error } = await supabase.rpc('admin_bingo_skip', { p_game_id: game.id, p_reason: reason || null })
+    if (error) fail(error); else { ok('Moved to the next finisher. Logged.'); setReason(''); await showQueue(game) }
   }
   async function reveal(game: Game) {
     const { data, error } = await supabase.rpc('admin_game_secret', { p_game_id: game.id })
@@ -101,10 +117,11 @@ function GamesAdmin() {
           <thead><tr><th>Date</th><th>Game</th><th>Status</th><th>Window</th><th>Prize / winner</th><th>Overrides</th></tr></thead>
           <tbody>{games.map((x) => (
             <tr key={x.id}>
-              <td>{shortDate(x.game_date + 'T12:00')}</td><td>{x.game_type.replace(/_/g, ' ')}</td>
+              <td>{shortDate(x.game_date + 'T12:00')}</td><td>{x.game_type.replace(/_/g, ' ')}{x.market_id && <div className="small muted">{dir.markets.find((m) => m.id === x.market_id)?.name} · {x.pattern.replace('_', ' ')} · {x.claim_minutes} min to claim</div>}</td>
               <td><span className={`pill ${x.status === 'live' ? 'coral' : 'grey'}`}>{x.status}</span>{!x.require_location && <div className="small muted">location check off</div>}</td>
               <td className="small">{fmt(x.window_start)} – {fmt(x.window_end)}</td>
               <td className="small">{x.prize_title}{x.winner_found_at && <div><strong>Won</strong> {fmt(x.winner_found_at)} at {sfName(x.winner_storefront_id)}</div>}
+                {queues[x.id] && <div className="notice small" style={{ marginTop: 4 }}>{queues[x.id]!.length === 0 ? 'No one has finished yet.' : <ol style={{ margin: 0, paddingLeft: '1.1rem' }}>{queues[x.id]!.map((q) => <li key={q.place}>{q.name || 'Player'} · {q.status}{q.status === 'offered' && q.claim_deadline ? ` until ${fmt(q.claim_deadline)}` : ''}{q.skip_reason ? ` (${q.skip_reason})` : ''}{q.coupon_serial ? ` · ${q.coupon_serial}` : ''}</li>)}</ol>}</div>}
                 {secrets[x.id] && <div className="notice small" style={{ marginTop: 4 }}>Answer: {secrets[x.id]!.storefront}, Booth {secrets[x.id]!.booth}, {secrets[x.id]!.market}</div>}</td>
               <td><div className="row" style={{ gap: '.25rem' }}>
                 {x.status === 'scheduled' && <button className="ghost" onClick={() => act(x, 'go_live')}>Go live</button>}
@@ -112,11 +129,13 @@ function GamesAdmin() {
                 {x.status === 'paused' && <button className="ghost" onClick={() => act(x, 'resume')}>Resume</button>}
                 {!['completed', 'cancelled'].includes(x.status) && <>
                   <button className="ghost" onClick={() => act(x, 'extend', { p_minutes: 30 })}>+30 min</button>
-                  <button className="ghost" onClick={() => act(x, 'redraw')}>Redraw booth</button>
+                  {x.game_type === 'treasure_hunt' && <button className="ghost" onClick={() => act(x, 'redraw')}>Redraw booth</button>}
                   <button className="ghost" onClick={() => act(x, 'complete')}>End</button>
                   <button className="ghost" onClick={() => act(x, 'cancel')}>Cancel</button></>}
-                {x.winner_user_id && <button className="ghost" onClick={() => act(x, 'void_win')}>Void win</button>}
-                <button className="ghost" onClick={() => reveal(x)}>Reveal answer</button>
+                {x.winner_user_id && x.game_type === 'treasure_hunt' && <button className="ghost" onClick={() => act(x, 'void_win')}>Void win</button>}
+                {x.game_type === 'treasure_hunt' && <button className="ghost" onClick={() => reveal(x)}>Reveal answer</button>}
+                {x.game_type === 'booth_bingo' && <><button className="ghost" onClick={() => showQueue(x)}>Finishers</button>
+                  <button className="ghost" onClick={() => skipClaimer(x)}>Skip current claimer</button></>}
               </div></td>
             </tr>))}</tbody>
         </table></div>
@@ -127,17 +146,26 @@ function GamesAdmin() {
           <h3>Schedule a game</h3>
           <div className="form-grid">
             <label>Game<select value={g.type} onChange={(e) => setG({ ...g, type: e.target.value })}>
-              <option value="treasure_hunt">Treasure Hunt</option><option value="booth_bingo">Booth Bingo (coming soon)</option>
+              <option value="treasure_hunt">Treasure Hunt</option><option value="booth_bingo">Booth Bingo</option>
               <option value="passport">Passport (coming soon)</option><option value="treasure_route_rally">Treasure Route Rally (Phase 2)</option></select></label>
             <label>Saturday<input type="date" value={g.date} onChange={(e) => setG({ ...g, date: e.target.value })} /></label>
             <label>Window opens<input type="datetime-local" value={g.start} onChange={(e) => setG({ ...g, start: e.target.value })} /></label>
             <label>Window closes<input type="datetime-local" value={g.end} onChange={(e) => setG({ ...g, end: e.target.value })} /></label>
           </div>
           <label>Prize<input required value={g.prize} onChange={(e) => setG({ ...g, prize: e.target.value })} placeholder="$25 gift certificate from …" /></label>
+          {g.type === 'booth_bingo' ? <div className="form-grid">
+            <label>Market<select required value={g.market} onChange={(e) => setG({ ...g, market: e.target.value })}>
+              <option value="">Choose…</option>
+              {dir.markets.filter((m) => m.status === 'approved').map((m) => <option key={m.id} value={m.id}>{m.name} ({dir.storefronts.filter((s) => s.market_id === m.id).length} booths)</option>)}</select></label>
+            <label>Winning pattern<select value={g.pattern} onChange={(e) => setG({ ...g, pattern: e.target.value })}>
+              <option value="line">Any line</option><option value="four_corners">Four corners</option><option value="x">X (both diagonals)</option><option value="blackout">Blackout</option></select></label>
+            <label>Minutes to claim<input type="number" min={1} max={120} value={g.claim} onChange={(e) => setG({ ...g, claim: Number(e.target.value) })} /></label>
+            <p className="small muted" style={{ gridColumn: '1 / -1' }}>Card size follows the Market's booth count: 8+ booths → 3×3, 16+ → 4×4, 24+ → 5×5.</p>
+          </div> :
           <label>Winning booth<select value={g.pick} onChange={(e) => setG({ ...g, pick: e.target.value })}>
             <option value="">Randomizer picks (recommended)</option>
             {dir.storefronts.map((s) => <option key={s.id} value={s.id}>{s.name}, Booth {s.booth_number} · {dir.markets.find((m) => m.id === s.market_id)?.name}</option>)}
-          </select></label>
+          </select></label>}
           <label className="inline"><input type="checkbox" checked={g.loc} onChange={(e) => setG({ ...g, loc: e.target.checked })} /> Require shoppers to be at the Market (location check)</label>
           <button type="submit">Schedule</button>
         </form>
