@@ -147,6 +147,7 @@ export default function Home() {
                 </div>
                 <p className="small muted" style={{ margin: '.25rem 0' }}>{m.city}, {m.state}{dist != null && ` · ${dist.toFixed(0)} mi away`}</p>
                 <div><Stars value={r?.avg ?? null} count={r?.count} /></div>
+                <MarketSize m={m} booths={dir.storefronts.filter((s) => s.market_id === m.id).length} />
                 {m.status === 'unclaimed' && <p className="small muted">Unclaimed listing. Is this your Market? <Link to={`/market/${m.id}`}>Claim it</Link></p>}
                 {hits.length > 0 && <p className="small" style={{ marginTop: '.4rem' }}>Matching booths: {hits.map((s) => s.name).join(', ')}</p>}
                 <button className={inRoute(m.id) ? 'secondary' : ''} style={{ marginTop: '.6rem', width: '100%' }}
@@ -161,4 +162,14 @@ export default function Home() {
       </div>
     </div>
   )
+}
+
+/** Size line on a Market card: square footage, vendor count, and booths already on Treasure Route. */
+function MarketSize({ m, booths }: { m: { sq_ft: number | null; vendor_count: number | null }; booths: number }) {
+  const parts = [
+    m.sq_ft ? `${m.sq_ft.toLocaleString('en-US')} sq ft` : 'Size not listed',
+    m.vendor_count ? `${m.vendor_count.toLocaleString('en-US')} vendors` : 'Vendor count not listed',
+    `${booths} ${booths === 1 ? 'booth' : 'booths'} on Treasure Route`,
+  ]
+  return <p className="small" style={{ margin: '.3rem 0 0' }}>{parts.join(' · ')}</p>
 }

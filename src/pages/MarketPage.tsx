@@ -67,11 +67,9 @@ export default function MarketPage() {
               {session ? <button className="ghost" onClick={claim}>Claim it</button> : <Link to="/account">Sign in to claim it</Link>}
             </div>
           )}
-          {(m.sq_ft || m.vendor_count) && (
-            <p className="small muted" style={{ marginTop: '.75rem' }}>
-              {m.sq_ft ? `${m.sq_ft.toLocaleString()} sq ft` : ''}{m.sq_ft && m.vendor_count ? ' · ' : ''}{m.vendor_count ? `${m.vendor_count} vendors` : ''}
-            </p>
-          )}
+          <p className="small" style={{ marginTop: '.75rem' }}>
+            {m.sq_ft ? `${m.sq_ft.toLocaleString('en-US')} sq ft` : 'Size not listed'} · {m.vendor_count ? `${m.vendor_count.toLocaleString('en-US')} vendors` : 'Vendor count not listed'} · {dir.storefronts.filter((s) => s.market_id === m.id).length} booths on Treasure Route
+          </p>
         </div>
 
         <div className="card">
