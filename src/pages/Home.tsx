@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MapView, { type Bounds, type Pin } from '../components/MapView'
 import AdCarousel from '../components/AdCarousel'
-import { TruckTrail, AccessibleBadge } from '../components/ui'
+import { TruckTrail, AccessibleBadge, FoodBadges } from '../components/ui'
 import { useApp } from '../lib/state'
 import { useRatings } from '../lib/ratings'
 import { supabase } from '../lib/supabase'
@@ -17,6 +17,8 @@ export default function Home() {
   const [radius, setRadius] = useState(0)
   const [day, setDay] = useState(-1)
   const [accessible, setAccessible] = useState(false)
+  const [wantFood, setWantFood] = useState(false)
+  const [wantDrinks, setWantDrinks] = useState(false)
   const [category, setCategory] = useState(0)
   const [showStops, setShowStops] = useState(true)
   const [bounds, setBounds] = useState<Bounds | null>(null)
@@ -67,6 +69,8 @@ export default function Home() {
       if (p && !(m.city.toLowerCase().includes(p) || (m.zip ?? '').startsWith(p) || m.state.toLowerCase() === p)) return false
       if (day >= 0 && !isOpenOn(dir.hours, m.id, day)) return false
       if (accessible && m.wheelchair_accessible !== true) return false
+      if (wantFood && m.has_food !== true) return false
+      if (wantDrinks && m.has_refreshments !== true && m.has_food !== true) return false
       if (centre && radius && miles(centre, m) > radius) return false
       if (k || category) {
         const nameHit = k && (m.name.toLowerCase().includes(k) || m.city.toLowerCase().includes(k))
@@ -75,7 +79,7 @@ export default function Home() {
       return true
     }).map((m) => ({ m, dist: centre ? miles(centre, m) : null }))
       .sort((a, b) => (a.dist ?? 0) - (b.dist ?? 0) || a.m.name.localeCompare(b.m.name))
-  }, [visibleMarkets, keyword, place, day, radius, me, category, sfMatch, dir.hours, accessible])
+  }, [visibleMarkets, keyword, place, day, radius, me, category, sfMatch, dir.hours, accessible, wantFood, wantDrinks])
 
   const inRoute = (id: string) => route.some((r) => r.id === id)
 
@@ -132,6 +136,8 @@ export default function Home() {
             </select>
           </label>
           <label className="inline"><input type="checkbox" checked={accessible} onChange={(e) => setAccessible(e.target.checked)} /> <span aria-hidden="true">♿</span> Wheelchair accessible only</label>
+          <label className="inline"><input type="checkbox" checked={wantFood} onChange={(e) => setWantFood(e.target.checked)} /> <span aria-hidden="true">☕</span> Restaurant, snack bar or coffee</label>
+          <label className="inline"><input type="checkbox" checked={wantDrinks} onChange={(e) => setWantDrinks(e.target.checked)} /> <span aria-hidden="true">🥤</span> Drinks or vending</label>
           <label>Distance
             <select value={radius} onChange={(e) => setRadius(Number(e.target.value))} disabled={!me}>
               <option value={0}>Any distance</option>
@@ -180,6 +186,7 @@ export default function Home() {
                         </div>
                         <span className="row" style={{ gap: '.3rem', flexShrink: 0 }}>
                           {m.wheelchair_accessible && <AccessibleBadge compact notes={m.accessibility_notes} />}
+                          <FoodBadges compact refreshments={m.has_refreshments} food={m.has_food} notes={m.food_notes} />
                           <button className={`route-btn${inRoute(m.id) ? ' on' : ''}`} aria-label={inRoute(m.id) ? `Remove ${m.name} from route` : `Add ${m.name} to route`}
                             onClick={() => toggleRouteStop({ kind: 'market', id: m.id, name: m.name, lat: m.lat, lng: m.lng, city: m.city })}>{inRoute(m.id) ? '✓' : '＋'}</button>
                         </span>

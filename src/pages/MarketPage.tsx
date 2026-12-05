@@ -2,7 +2,7 @@ import { isPaused } from '../components/Subscribe'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import MapView from '../components/MapView'
-import { Msg, StarPicker, Stars, AccessibleBadge } from '../components/ui'
+import { Msg, StarPicker, Stars, AccessibleBadge, FoodBadges } from '../components/ui'
 import { useApp } from '../lib/state'
 import { useRatings } from '../lib/ratings'
 import { errText, supabase } from '../lib/supabase'
@@ -76,6 +76,7 @@ export default function MarketPage() {
             </div>
           )}
           {m.wheelchair_accessible === true && <p style={{ marginTop: '.75rem' }}><AccessibleBadge notes={m.accessibility_notes} />{m.accessibility_notes && <span className="small"> {m.accessibility_notes}</span>}</p>}
+          {(m.has_refreshments || m.has_food) && <p style={{ marginTop: '.75rem' }}><FoodBadges refreshments={m.has_refreshments} food={m.has_food} notes={m.food_notes} />{m.food_notes && <span className="small"> {m.food_notes}</span>}</p>}
           {m.wheelchair_accessible === false && <p className="small muted" style={{ marginTop: '.75rem' }}>The Market says it is not wheelchair accessible.{m.accessibility_notes ? ` ${m.accessibility_notes}` : ''}</p>}
           <p className="small" style={{ marginTop: '.75rem' }}>
             {m.sq_ft ? `${m.sq_ft.toLocaleString('en-US')} sq ft` : 'Size not listed'} · {m.vendor_count ? `${m.vendor_count.toLocaleString('en-US')} vendors` : 'Vendor count not listed'} · {dir.storefronts.filter((s) => s.market_id === m.id).length} booths on Treasure Route

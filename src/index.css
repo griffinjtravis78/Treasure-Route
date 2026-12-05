@@ -125,6 +125,7 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 .bingo-sq .stamp { position: absolute; top: 4px; right: 6px; color: var(--coral); font-weight: 800; font-size: 1.1rem; }
 
 .pill.access { background: #1f5fa8; color: #fff; }
+.pill.food { background: #fff4e0; color: #7a4a00; border: 1px solid #f0d2a0; }
 
 /* Featured ad carousel */
 .ad-carousel { border-color: var(--coral); }

@@ -13,7 +13,7 @@ export type Market = {
   id: string; owner_id: string | null; name: string; street: string | null; city: string; state: string; zip: string | null
   website: string | null; email: string | null; phone: string | null; lat: number; lng: number
   sq_ft: number | null; vendor_count: number | null; photo_url: string | null
-  wheelchair_accessible: boolean | null; accessibility_notes: string | null; past_due_since: string | null; setup_fee_due: boolean; bonus_month_pending: boolean
+  wheelchair_accessible: boolean | null; accessibility_notes: string | null; has_refreshments: boolean | null; has_food: boolean | null; food_notes: string | null; past_due_since: string | null; setup_fee_due: boolean; bonus_month_pending: boolean
   status: 'unclaimed' | 'pending' | 'approved' | 'suspended'; allow_vendor_sales: boolean; qr_code: string
   plan: string | null; subscription_status: string
 }

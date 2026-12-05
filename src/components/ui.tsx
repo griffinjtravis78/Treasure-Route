@@ -82,3 +82,11 @@ export function AccessibleBadge({ notes, compact }: { notes?: string | null; com
     </span>
   )
 }
+
+/** Refreshment icons a Market chooses in its profile: 🥤 drinks or vending machines, ☕ restaurant, snack bar or coffee shop. */
+export function FoodBadges({ refreshments, food, notes, compact }: { refreshments?: boolean | null; food?: boolean | null; notes?: string | null; compact?: boolean }) {
+  return <>
+    {refreshments && <span className="pill food" title={notes ?? 'Drinks or vending machines'} aria-label="Drinks or vending machines"><span aria-hidden="true">🥤</span>{compact ? '' : ' Drinks & vending'}</span>}
+    {food && <span className="pill food" title={notes ?? 'Restaurant, snack bar or coffee shop'} aria-label="Restaurant, snack bar or coffee shop"><span aria-hidden="true">☕</span>{compact ? '' : ' Food & coffee'}</span>}
+  </>
+}

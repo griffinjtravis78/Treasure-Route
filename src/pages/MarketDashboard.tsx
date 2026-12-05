@@ -107,8 +107,8 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
 
   async function saveProfile(e: FormEvent) {
     e.preventDefault()
-    const { name, street, city, state, zip, website, email, phone, sq_ft, vendor_count, photo_url, allow_vendor_sales, wheelchair_accessible, accessibility_notes } = f
-    const { error } = await supabase.from('markets').update({ name, street, city, state, zip, website, email, phone, sq_ft, vendor_count, photo_url, allow_vendor_sales, wheelchair_accessible, accessibility_notes: accessibility_notes || null }).eq('id', m.id)
+    const { name, street, city, state, zip, website, email, phone, sq_ft, vendor_count, photo_url, allow_vendor_sales, wheelchair_accessible, accessibility_notes, has_refreshments, has_food, food_notes } = f
+    const { error } = await supabase.from('markets').update({ name, street, city, state, zip, website, email, phone, sq_ft, vendor_count, photo_url, allow_vendor_sales, wheelchair_accessible, accessibility_notes: accessibility_notes || null, has_refreshments, has_food, food_notes: food_notes || null }).eq('id', m.id)
     if (error) fail(error); else { ok('Saved.'); await onChange() }
   }
   async function saveHours() {
@@ -170,6 +170,18 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
             <label>Details for shoppers (optional, 300 characters)
               <input maxLength={300} value={f.accessibility_notes ?? ''} onChange={(e) => setF({ ...f, accessibility_notes: e.target.value })} placeholder="e.g. Ramp at the side door; accessible restroom; some aisles narrow" /></label>
             <p className="small muted" style={{ margin: 0 }}>When you choose Yes, your Market shows the ♿ icon and appears when shoppers filter for wheelchair-accessible Markets. Only choose Yes if it is true for your building.</p>
+          </fieldset>
+          <fieldset className="stack" style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '.75rem' }}>
+            <legend><span aria-hidden="true">🥤☕</span> Food and drinks</legend>
+            <label>Does your Market have drinks for sale or vending machines?
+              <select value={f.has_refreshments == null ? '' : f.has_refreshments ? 'yes' : 'no'} onChange={(e) => setF({ ...f, has_refreshments: e.target.value === '' ? null : e.target.value === 'yes' })}>
+                <option value="">Not stated</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+            <label>Is there a restaurant, snack bar or coffee shop inside?
+              <select value={f.has_food == null ? '' : f.has_food ? 'yes' : 'no'} onChange={(e) => setF({ ...f, has_food: e.target.value === '' ? null : e.target.value === 'yes' })}>
+                <option value="">Not stated</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+            <label>Details for shoppers (optional, 300 characters)
+              <input maxLength={300} value={f.food_notes ?? ''} onChange={(e) => setF({ ...f, food_notes: e.target.value })} placeholder="e.g. Coffee bar by the front door, Saturdays; Coke machines in the back" /></label>
+            <p className="small muted" style={{ margin: 0 }}>Yes adds the 🥤 or ☕ icon to your Market card and lets shoppers find you with the food and drink filters.</p>
           </fieldset>
           <button type="submit">Save profile</button>
         </form>
