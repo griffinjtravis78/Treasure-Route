@@ -125,3 +125,21 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 .bingo-sq .stamp { position: absolute; top: 4px; right: 6px; color: var(--coral); font-weight: 800; font-size: 1.1rem; }
 
 .pill.access { background: #1f5fa8; color: #fff; }
+
+/* Featured ad carousel */
+.ad-carousel { border-color: var(--coral); }
+.ad-slide { display: flex; gap: .9rem; align-items: flex-start; min-height: 120px; }
+.ad-img { width: 120px; height: 100px; flex-shrink: 0; border-radius: 10px; background: var(--teal-soft); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ad-img img { width: 100%; height: 100%; object-fit: cover; }
+.ad-dot { width: 10px; height: 10px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid var(--teal); background: transparent; }
+.ad-dot.on { background: var(--teal); }
+@media (max-width: 560px) { .ad-slide { flex-direction: column; } .ad-img { width: 100%; height: 140px; } }
+
+/* Market list grouped by town */
+.town-group { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; }
+.town-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .5rem; background: var(--teal-soft); color: var(--ink); border: 0; border-radius: 0; padding: .6rem .8rem; text-align: left; font-weight: 400; min-height: 44px; }
+.market-row { padding: .6rem .8rem; border-top: 1px solid var(--line); }
+.market-name { font-weight: 700; color: var(--teal-dark); }
+.open-dot { color: var(--teal-dark); font-weight: 600; }
+.route-btn { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; font-size: 1.2rem; line-height: 1; }
+.route-btn.on { background: var(--teal-soft); color: var(--teal-dark); border: 1px solid var(--teal); }

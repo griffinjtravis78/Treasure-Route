@@ -5,6 +5,7 @@ import { useApp } from '../lib/state'
 import { errText, supabase, type Game } from '../lib/supabase'
 import { shortDate } from '../lib/util'
 import { STOP_AGREEMENT_VERSION } from './StopsAgreement'
+import type { Ad } from '../components/AdCarousel'
 
 type Hint = { id: string; game_id: string; release_at: string; text: string }
 type LogRow = { id: string; action: string; reason: string | null; details: Record<string, unknown>; created_at: string }
@@ -19,13 +20,14 @@ export default function Admin() {
   const [tab, setTab] = useState('games')
   if (!profile) return <p><Link to="/account">Sign in</Link> as an admin.</p>
   if (!profile.is_admin) return <p>Admins only.</p>
-  const TABS = [['games', 'Games & overrides'], ['prizes', 'Prize bank'], ['messages', 'Bulk messages'], ['markets', 'Markets'], ['stops', 'Stops Along the Way'], ['reviews', 'Moderation'], ['team', 'Admin team'], ['log', 'Activity log']]
+  const TABS = [['games', 'Games & overrides'], ['prizes', 'Prize bank'], ['ads', 'Featured ads'], ['messages', 'Bulk messages'], ['markets', 'Markets'], ['stops', 'Stops Along the Way'], ['reviews', 'Moderation'], ['team', 'Admin team'], ['log', 'Activity log']]
   return (
     <div className="stack">
       <h1>Company admin</h1>
       <div className="tabs">{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === 'games' && <GamesAdmin />}
       {tab === 'prizes' && <PrizeBankAdmin />}
+      {tab === 'ads' && <AdsAdmin />}
       {tab === 'team' && <TeamAdmin />}
       {tab === 'messages' && <MessagesAdmin />}
       {tab === 'markets' && <MarketsAdmin />}
@@ -493,6 +495,113 @@ function TeamAdmin() {
         <button type="submit">Make admin</button>
         <p className="small muted" style={{ margin: 0 }}>Every grant and removal is saved to the Activity log.</p>
       </form>
+    </div>
+  )
+}
+
+// Starting ad prices in cents: week (7 days), month (30 days), season (90 days).
+export const AD_PRICES: Record<'storefront' | 'stop' | 'market', Record<'week' | 'month' | 'season', number>> = {
+  storefront: { week: 1000, month: 3000, season: 7500 },
+  stop: { week: 1500, month: 4500, season: 11000 },
+  market: { week: 2500, month: 7500, season: 18000 },
+}
+const AD_DAYS = { week: 7, month: 30, season: 90 } as const
+
+function AdsAdmin() {
+  const { dir } = useApp()
+  const [ads, setAds] = useState<Ad[]>([])
+  const [stats, setStats] = useState<Record<string, { views: number; clicks: number; route_adds: number }>>({})
+  const today = new Date().toISOString().slice(0, 10)
+  const blank = { type: 'storefront' as 'storefront' | 'stop' | 'market' | 'house', owner: '', headline: '', body: '', image: '', link: '', radius: 50, plan: 'week' as 'week' | 'month' | 'season', start: today, price: AD_PRICES.storefront.week / 100, paid: false }
+  const [f, setF] = useState(blank)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const load = useCallback(async () => {
+    const [a, b] = await Promise.all([supabase.from('ads').select('*').order('created_at', { ascending: false }), supabase.from('ad_stats').select('*')])
+    setAds((a.data ?? []) as Ad[])
+    const t: Record<string, { views: number; clicks: number; route_adds: number }> = {}
+    for (const r of (b.data ?? []) as { ad_id: string; views: number; clicks: number; route_adds: number }[]) {
+      const x = t[r.ad_id] ?? (t[r.ad_id] = { views: 0, clicks: 0, route_adds: 0 }); x.views += r.views; x.clicks += r.clicks; x.route_adds += r.route_adds
+    }
+    setStats(t)
+  }, [])
+  useEffect(() => { void load() }, [load])
+
+  const owners = f.type === 'storefront' ? dir.storefronts.map((x) => ({ id: x.id, label: `${x.name}, Booth ${x.booth_number} · ${dir.markets.find((m) => m.id === x.market_id)?.name ?? ''}` }))
+    : f.type === 'stop' ? dir.stops.map((x) => ({ id: x.id, label: `${x.name} · ${x.city}` }))
+    : f.type === 'market' ? dir.markets.map((x) => ({ id: x.id, label: `${x.name} · ${x.city}` })) : []
+  const setPlan = (type: typeof f.type, plan: typeof f.plan) => setF({ ...f, type, plan, owner: type === f.type ? f.owner : '', price: type === 'house' ? 0 : AD_PRICES[type][plan] / 100 })
+  const endOf = (start: string, plan: typeof f.plan) => { const d = new Date(start + 'T12:00'); d.setDate(d.getDate() + AD_DAYS[plan] - 1); return d.toISOString().slice(0, 10) }
+
+  async function create(e: FormEvent) {
+    e.preventDefault(); setErr(null); setMsg(null)
+    const sf = dir.storefronts.find((x) => x.id === f.owner), st = dir.stops.find((x) => x.id === f.owner), mk = dir.markets.find((x) => x.id === (f.type === 'storefront' ? sf?.market_id : f.owner))
+    const spot = st ?? mk
+    const link = f.link || (f.type === 'storefront' ? `/storefront/${f.owner}` : f.type === 'market' ? `/market/${f.owner}` : f.type === 'stop' ? '/' : '')
+    const { error } = await supabase.from('ads').insert({
+      owner_type: f.type, storefront_id: f.type === 'storefront' ? f.owner : null, market_id: f.type === 'storefront' ? sf?.market_id ?? null : f.type === 'market' ? f.owner : null,
+      stop_id: f.type === 'stop' ? f.owner : null, headline: f.headline, body: f.body || null, image_url: f.image || null, link: link || null,
+      area_lat: f.type === 'house' ? null : spot?.lat ?? null, area_lng: f.type === 'house' ? null : spot?.lng ?? null, radius_mi: f.type === 'house' ? 500 : f.radius,
+      starts_on: f.start, ends_on: f.type === 'house' ? endOf(f.start, 'season') : endOf(f.start, f.plan), plan: f.type === 'house' ? 'house' : f.plan,
+      price_cents: Math.round(f.price * 100), paid: f.paid, status: 'pending',
+    })
+    if (error) setErr(errText(error)); else { setMsg('Ad saved as pending. Approve it in the list when it is ready to run.'); setF(blank); await load() }
+  }
+  async function update(a: Ad, patch: Partial<Ad>, note?: string) {
+    const { error } = await supabase.from('ads').update(patch).eq('id', a.id)
+    if (error) setErr(errText(error)); else { setMsg(note ?? 'Updated.'); await load() }
+  }
+  const live = (a: Ad) => a.status === 'approved' && (a.paid || a.owner_type === 'house') && today >= a.starts_on && today <= a.ends_on
+  const money = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`
+  const revenue = ads.filter((a) => a.paid).reduce((s2, a) => s2 + a.price_cents, 0)
+
+  return (
+    <div className="stack">
+      <Msg text={msg} /><Msg text={err} kind="error" />
+      <div className="card"><div className="row" style={{ gap: '1.5rem', flexWrap: 'wrap' }}>
+        {[['Live now', ads.filter(live).length], ['Waiting for approval', ads.filter((a) => a.status === 'pending').length], ['Approved but unpaid', ads.filter((a) => a.status === 'approved' && !a.paid && a.owner_type !== 'house').length], ['Paid ad revenue', money(revenue)]].map(([l, v]) =>
+          <div key={String(l)}><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{v}</div><div className="small muted">{l}</div></div>)}
+      </div></div>
+      <div className="split">
+        <div className="main-col card table-wrap"><table>
+          <thead><tr><th>Ad</th><th>Plan and dates</th><th>Status</th><th>Results</th><th></th></tr></thead>
+          <tbody>{ads.map((a) => { const s2 = stats[a.id]; return (
+            <tr key={a.id}>
+              <td><strong>{a.headline}</strong><div className="small muted">{a.owner_type}{a.radius_mi < 500 ? ` · ${a.radius_mi} mi around its location` : ''}</div></td>
+              <td className="small">{a.plan}{a.price_cents ? ` · ${money(a.price_cents)}` : ''}<div>{shortDate(a.starts_on + 'T12:00')} – {shortDate(a.ends_on + 'T12:00')}</div></td>
+              <td><span className={`pill ${live(a) ? 'coral' : 'grey'}`}>{live(a) ? 'live' : a.status}</span>{a.owner_type !== 'house' && <div className="small">{a.paid ? 'Paid' : 'Not paid'}</div>}</td>
+              <td className="small">{s2 ? `${s2.views} views · ${s2.clicks} clicks · ${s2.route_adds} route adds` : 'No views yet'}</td>
+              <td><div className="row" style={{ gap: '.25rem' }}>
+                {a.status !== 'approved' && <button className="ghost" onClick={() => update(a, { status: 'approved' }, 'Approved.')}>Approve</button>}
+                {a.status === 'approved' && <button className="ghost" onClick={() => update(a, { status: 'paused' }, 'Paused.')}>Pause</button>}
+                {a.status === 'pending' && <button className="ghost" onClick={() => { const r = prompt('Reason for rejecting (shared with the advertiser)?'); if (r !== null) void update(a, { status: 'rejected', review_note: r }, 'Rejected.') }}>Reject</button>}
+                {a.owner_type !== 'house' && !a.paid && <button className="ghost" onClick={() => update(a, { paid: true }, 'Marked paid.')}>Mark paid</button>}
+              </div></td>
+            </tr>) })}</tbody>
+        </table></div>
+        <form className="side-col card stack" onSubmit={create}>
+          <h3 style={{ margin: 0 }}>New ad</h3>
+          <label>Advertiser type<select value={f.type} onChange={(e) => setPlan(e.target.value as typeof f.type, f.plan)}>
+            <option value="storefront">Storefront (booth)</option><option value="stop">Stop Along the Way</option><option value="market">Market</option><option value="house">Treasure Route (house ad)</option></select></label>
+          {f.type !== 'house' && <label>Advertiser<select required value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })}><option value="">Choose…</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>}
+          <label>Headline (60 max)<input required maxLength={60} value={f.headline} onChange={(e) => setF({ ...f, headline: e.target.value })} /></label>
+          <label>Text (140 max)<input maxLength={140} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></label>
+          <label>Photo link (optional)<input value={f.image} onChange={(e) => setF({ ...f, image: e.target.value })} placeholder="https://…" /></label>
+          <label>Link (blank = their Treasure Route page)<input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} /></label>
+          {f.type !== 'house' && <>
+            <div className="form-grid">
+              <label>Length<select value={f.plan} onChange={(e) => setPlan(f.type, e.target.value as typeof f.plan)}><option value="week">1 week</option><option value="month">1 month (30 days)</option><option value="season">Season (90 days)</option></select></label>
+              <label>Show within<select value={f.radius} onChange={(e) => setF({ ...f, radius: Number(e.target.value) })}>{[25, 50, 100, 200].map((r) => <option key={r} value={r}>{r} miles</option>)}</select></label>
+              <label>Starts<input type="date" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
+              <label>Price ($)<input type="number" min={0} step="0.01" value={f.price} onChange={(e) => setF({ ...f, price: Number(e.target.value) })} /></label>
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>Runs {shortDate(f.start + 'T12:00')} to {shortDate(endOf(f.start, f.plan) + 'T12:00')}. Starting price filled in; change it for discounts.</p>
+            <label className="inline"><input type="checkbox" checked={f.paid} onChange={(e) => setF({ ...f, paid: e.target.checked })} /> Paid</label>
+          </>}
+          <button type="submit">Save as pending</button>
+          <p className="small muted" style={{ margin: 0 }}>Ads show only when approved, paid (house ads excepted) and inside their dates. Every slide is labeled Sponsored.</p>
+        </form>
+      </div>
     </div>
   )
 }

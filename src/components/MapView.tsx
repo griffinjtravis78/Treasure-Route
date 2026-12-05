@@ -19,13 +19,23 @@ function FitTo({ pins }: { pins: { lat: number; lng: number }[] }) {
   return null
 }
 
+export type Bounds = { s: number; w: number; n: number; e: number }
+function BoundsWatcher({ onBounds }: { onBounds: (b: Bounds) => void }) {
+  const map = useMap()
+  const send = () => { const b = map.getBounds(); onBounds({ s: b.getSouth(), w: b.getWest(), n: b.getNorth(), e: b.getEast() }) }
+  useMapEvents({ moveend: send, zoomend: send })
+  useEffect(() => { send() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+
 function ClickPicker({ onPick }: { onPick: (lat: number, lng: number) => void }) {
   useMapEvents({ click: (e) => onPick(e.latlng.lat, e.latlng.lng) })
   return null
 }
 
-export default function MapView({ pins, line, onPick, height }: {
+export default function MapView({ pins, line, onPick, height, onBounds }: {
   pins: Pin[]; line?: { lat: number; lng: number }[]; onPick?: (lat: number, lng: number) => void; height?: number
+  onBounds?: (b: Bounds) => void
 }) {
   return (
     <div className="map" style={height ? { height } : undefined}>
@@ -42,6 +52,7 @@ export default function MapView({ pins, line, onPick, height }: {
         )}
         <FitTo pins={line && line.length ? line : pins} />
         {onPick && <ClickPicker onPick={onPick} />}
+        {onBounds && <BoundsWatcher onBounds={onBounds} />}
       </MapContainer>
     </div>
   )

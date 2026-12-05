@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import MapView, { type Pin } from '../components/MapView'
-import { Stars, TruckTrail, AccessibleBadge } from '../components/ui'
+import MapView, { type Bounds, type Pin } from '../components/MapView'
+import AdCarousel from '../components/AdCarousel'
+import { TruckTrail, AccessibleBadge } from '../components/ui'
 import { useApp } from '../lib/state'
 import { useRatings } from '../lib/ratings'
 import { supabase } from '../lib/supabase'
@@ -17,6 +18,9 @@ export default function Home() {
   const [accessible, setAccessible] = useState(false)
   const [category, setCategory] = useState(0)
   const [showStops, setShowStops] = useState(true)
+  const [bounds, setBounds] = useState<Bounds | null>(null)
+  const [inView, setInView] = useState(false)
+  const [open, setOpen] = useState<Record<string, boolean>>({})
   const [me, setMe] = useState<LatLng | null>(null)
   const [locMsg, setLocMsg] = useState('')
   const [productHits, setProductHits] = useState<string[]>([]) // storefront ids whose products match the keyword
@@ -73,6 +77,16 @@ export default function Home() {
   }, [visibleMarkets, keyword, place, day, radius, me, category, sfMatch, dir.hours, accessible])
 
   const inRoute = (id: string) => route.some((r) => r.id === id)
+
+  // the list: optionally only what the map shows, grouped by town (nearest town first)
+  const listed = inView && bounds ? results.filter(({ m }) => m.lat >= bounds.s && m.lat <= bounds.n && m.lng >= bounds.w && m.lng <= bounds.e) : results
+  const groups = Object.values(listed.reduce<Record<string, { key: string; items: typeof listed; dist: number | null }>>((acc, x) => {
+    const key = `${x.m.city}, ${x.m.state}`
+    const g = acc[key] ?? (acc[key] = { key, items: [], dist: null })
+    g.items.push(x); if (x.dist != null) g.dist = g.dist == null ? x.dist : Math.min(g.dist, x.dist)
+    return acc
+  }, {})).sort((a, b) => (a.dist ?? 0) - (b.dist ?? 0) || b.items.length - a.items.length || a.key.localeCompare(b.key))
+  const allOpen = groups.length > 0 && groups.every((g, gi) => open[g.key] ?? (gi === 0 || listed.length <= 6 || !!place.trim()))
 
   const pins: Pin[] = [
     ...results.map(({ m }) => ({
@@ -132,35 +146,53 @@ export default function Home() {
 
       <div className="split">
         <div className="main-col stack">
-          <MapView pins={pins} />
+          <MapView pins={pins} onBounds={setBounds} />
           <label className="inline small"><input type="checkbox" checked={showStops} onChange={(e) => setShowStops(e.target.checked)} />
             Show Stops Along the Way (coffee and food) <span className="pill coral">coral pins</span></label>
+          <AdCarousel near={me ?? (results[0] ? { lat: results[0].m.lat, lng: results[0].m.lng } : null)} />
         </div>
         <div className="side-col stack">
-          <h2>{results.length} Market{results.length === 1 ? '' : 's'}</h2>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <h2 style={{ margin: 0 }}>{listed.length} Market{listed.length === 1 ? '' : 's'}</h2>
+            {groups.length > 1 && <button className="ghost small" onClick={() => setOpen(Object.fromEntries(groups.map((g) => [g.key, !allOpen])))}>{allOpen ? 'Collapse all' : 'Expand all'}</button>}
+          </div>
+          <label className="inline small"><input type="checkbox" checked={inView} onChange={(e) => setInView(e.target.checked)} /> Only Markets in the map view</label>
           {dir.loading && <p className="muted">Loading…</p>}
-          {results.map(({ m, dist }) => {
-            const r = ratings[m.id]
-            const hits = sfMatch.filter((s) => s.market_id === m.id)
+          {groups.map((g, gi) => {
+            const isOpen = open[g.key] ?? (gi === 0 || listed.length <= 6 || !!place.trim())
+            const openNow = g.items.filter(({ m }) => isOpenNow(dir.hours, m.id)).length
             return (
-              <article key={m.id} className="card">
-                <div className="row" style={{ justifyContent: 'space-between' }}>
-                  <h3 style={{ margin: 0 }}><Link to={`/market/${m.id}`}>{m.name}</Link></h3>
-                  <span className="row" style={{ gap: '.3rem' }}>{m.wheelchair_accessible && <AccessibleBadge compact notes={m.accessibility_notes} />}{isOpenNow(dir.hours, m.id) ? <span className="pill">Open now</span> : <span className="pill grey">Closed now</span>}</span>
-                </div>
-                <p className="small muted" style={{ margin: '.25rem 0' }}>{m.city}, {m.state}{dist != null && ` · ${dist.toFixed(0)} mi away`}</p>
-                <div><Stars value={r?.avg ?? null} count={r?.count} /></div>
-                <MarketSize m={m} booths={dir.storefronts.filter((s) => s.market_id === m.id).length} />
-                {m.status === 'unclaimed' && <p className="small muted">Unclaimed listing. Is this your Market? <Link to={`/market/${m.id}`}>Claim it</Link></p>}
-                {hits.length > 0 && <p className="small" style={{ marginTop: '.4rem' }}>Matching booths: {hits.map((s) => s.name).join(', ')}</p>}
-                <button className={inRoute(m.id) ? 'secondary' : ''} style={{ marginTop: '.6rem', width: '100%' }}
-                  onClick={() => toggleRouteStop({ kind: 'market', id: m.id, name: m.name, lat: m.lat, lng: m.lng, city: m.city })}>
-                  {inRoute(m.id) ? '✓ In my route' : 'Add to route'}
+              <div key={g.key} className="town-group">
+                <button className="town-head" aria-expanded={isOpen} onClick={() => setOpen({ ...open, [g.key]: !isOpen })}>
+                  <span><strong>{g.key}</strong> <span className="small muted">· {g.items.length} Market{g.items.length === 1 ? '' : 's'}{openNow ? ` · ${openNow} open now` : ''}{g.dist != null ? ` · ${g.dist.toFixed(0)} mi` : ''}</span></span>
+                  <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                 </button>
-              </article>
+                {isOpen && g.items.map(({ m, dist }) => {
+                  const r = ratings[m.id]
+                  const hits = sfMatch.filter((s) => s.market_id === m.id)
+                  return (
+                    <article key={m.id} className="market-row">
+                      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: '.4rem' }}>
+                        <div style={{ minWidth: 0 }}>
+                          <Link to={`/market/${m.id}`} className="market-name">{m.name}</Link>
+                          <div className="small muted">{isOpenNow(dir.hours, m.id) ? <span className="open-dot">Open now</span> : 'Closed now'}{dist != null && ` · ${dist.toFixed(0)} mi`}{r?.count ? ` · ★ ${r.avg.toFixed(1)} (${r.count})` : ''}</div>
+                        </div>
+                        <span className="row" style={{ gap: '.3rem', flexShrink: 0 }}>
+                          {m.wheelchair_accessible && <AccessibleBadge compact notes={m.accessibility_notes} />}
+                          <button className={`route-btn${inRoute(m.id) ? ' on' : ''}`} aria-label={inRoute(m.id) ? `Remove ${m.name} from route` : `Add ${m.name} to route`}
+                            onClick={() => toggleRouteStop({ kind: 'market', id: m.id, name: m.name, lat: m.lat, lng: m.lng, city: m.city })}>{inRoute(m.id) ? '✓' : '＋'}</button>
+                        </span>
+                      </div>
+                      <MarketSize m={m} booths={dir.storefronts.filter((s) => s.market_id === m.id).length} />
+                      {m.status === 'unclaimed' && <p className="small muted" style={{ margin: '.2rem 0 0' }}>Unclaimed. <Link to={`/market/${m.id}`}>Claim it</Link></p>}
+                      {hits.length > 0 && <p className="small" style={{ margin: '.2rem 0 0' }}>Matching booths: {hits.map((s) => s.name).join(', ')}</p>}
+                    </article>
+                  )
+                })}
+              </div>
             )
           })}
-          {!dir.loading && results.length === 0 && <p className="muted">No Markets match. Try clearing a filter.</p>}
+          {!dir.loading && listed.length === 0 && <p className="muted">{inView && results.length ? 'No Markets in this part of the map. Zoom out or turn off "Only Markets in the map view".' : 'No Markets match. Try clearing a filter.'}</p>}
         </div>
       </div>
     </div>
