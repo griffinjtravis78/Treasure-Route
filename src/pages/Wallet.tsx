@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { QR } from '../components/ui'
+import ShareWin from '../components/ShareWin'
 import { redeemUrl } from '../lib/config'
 import { useApp } from '../lib/state'
 import { supabase, type Coupon } from '../lib/supabase'
@@ -56,6 +57,7 @@ export default function Wallet() {
             {open === c.id ? (
               <div style={{ textAlign: 'center' }}><QR text={redeemUrl(c.serial)} size={200} /><div className="small muted">Clerk: scan to redeem</div></div>
             ) : <button onClick={() => setOpen(c.id)}>Show at checkout</button>}
+            {c.kind === 'prize' && <ShareWin prize={c.title} game={c.serial.startsWith('BB') ? 'Booth Bingo' : 'the Treasure Hunt'} />}
           </div>
         ))}
       </div>

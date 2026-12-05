@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Msg } from '../components/ui'
+import ShareWin from '../components/ShareWin'
 import { useApp } from '../lib/state'
 import { errText, supabase } from '../lib/supabase'
 
@@ -85,7 +86,8 @@ export default function Bingo() {
           <button className="coral" onClick={claim} disabled={left <= 0}>Claim my prize</button>
         </div>
       )}
-      {st.me?.status === 'claimed' && <Msg text={`You won! Your prize is in your wallet (serial ${st.me.coupon_serial}).`} />}
+      {st.me?.status === 'claimed' && <><Msg text={`You won! Your prize is in your wallet (serial ${st.me.coupon_serial}).`} />
+        <ShareWin prize={st.game.prize ?? 'a prize'} where={market?.name} game="Booth Bingo" /></>}
       {st.me?.status === 'waiting' && <Msg kind="info" text={`BINGO! You finished #${st.me.place}. If the players ahead of you don't claim the prize in time, it comes to you, and we'll notify you right away.`} />}
       {st.me?.status === 'expired' && <Msg kind="warn" text="BINGO, but the claim time ran out, so the prize moved to the next player." />}
       {st.me?.status === 'skipped' && <Msg kind="warn" text={st.me.skip_reason === 'age not confirmed' ? 'BINGO! Prize winners must confirm they are 18 or older in Account settings.' : st.me.skip_reason === 'won in last 90 days' ? 'BINGO! You already won in the last 90 days, so this prize goes to the next player.' : 'BINGO! Owners and vendors cannot win prizes at their own Market.'} />}

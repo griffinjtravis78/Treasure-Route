@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Msg } from '../components/ui'
+import ShareWin from '../components/ShareWin'
 import { useApp } from '../lib/state'
 import { errText, supabase } from '../lib/supabase'
 
@@ -26,7 +27,7 @@ const GAME_TEXT: Record<string, { text: string; kind: 'info' | 'warn' }> = {
 /** Where every printed QR code points. Records the scan, checks the live game, then shows the page. */
 export default function QrLanding() {
   const { code } = useParams()
-  const { session, refreshUnread } = useApp()
+  const { session, refreshUnread, dir } = useApp()
   const nav = useNavigate()
   const [res, setRes] = useState<ScanResult | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -61,6 +62,7 @@ export default function QrLanding() {
       <button onClick={() => nav(target)}>Leave a review and see deals</button>
       {!session && <Link to="/account">Sign in or create a free account</Link>}
       {res.game === 'winner' && <Link className="btn coral" to="/wallet">Open my wallet</Link>}
+      {res.game === 'winner' && <ShareWin prize="the weekly Treasure Hunt prize" where={dir.markets.find((x) => x.id === res.market_id)?.name} game="the Saturday games" />}
     </div>
   )
 }
