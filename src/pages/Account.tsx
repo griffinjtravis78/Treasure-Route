@@ -89,6 +89,7 @@ export default function Account() {
                 <div className="form-grid">{field('first_name', 'First name')}{field('last_name', 'Last name')}{field('home_city', 'Home city')}{field('home_state', 'Home state')}{field('home_zip', 'Home zip')}</div>
                 <label className="inline"><input type="checkbox" checked={company} onChange={(e) => setCompany(e.target.checked)} /> Send me Treasure Route news, game alerts and deals</label>
                 <label className="inline"><input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} /> I am 18 or older (required to win prizes)</label>
+                <p className="small muted" style={{ margin: 0 }}>When you scan a booth's QR code, that booth and its Market can send you up to one message a week each about sales and events, delivered in your Treasure Route inbox. They never see your email or phone. You get no more than 3 such messages a week in total, and you can turn any sender, or all of them, off in Account.</p>
               </>
             )}
             <button type="submit">{mode === 'in' ? 'Sign in' : 'Create free account'}</button>
@@ -127,9 +128,13 @@ export default function Account() {
         <div className="card stack">
           <h3>Messages I get</h3>
           <label className="inline"><input type="checkbox" checked={company_on} onChange={(e) => toggleCompany(e.target.checked)} /> Treasure Route news and game alerts</label>
+          <label className="inline"><input type="checkbox" checked={profile?.seller_messages ?? true} onChange={async (e) => {
+            await supabase.from('profiles').update({ seller_messages: e.target.checked }).eq('id', profile!.id); await refreshProfile()
+          }} /> Messages from Markets and booths I scan or follow</label>
+          {others.length > 0 && <p className="small muted" style={{ margin: 0 }}>Senders you get messages from:</p>}
           {others.map((o) => {
             const nm = o.market_id ? dir.markets.find((m) => m.id === o.market_id)?.name : dir.storefronts.find((s) => s.id === o.storefront_id)?.name
-            return <div key={o.id} className="row" style={{ justifyContent: 'space-between' }}><span className="small">{nm ?? 'A listing'}</span><button className="ghost small" onClick={() => unsubscribe(o.id)}>Unsubscribe</button></div>
+            return <div key={o.id} className="row" style={{ justifyContent: 'space-between' }}><span className="small">{nm ?? 'A listing'}</span><button className="ghost small" onClick={() => unsubscribe(o.id)}>Turn off</button></div>
           })}
         </div>
         <div className="card">

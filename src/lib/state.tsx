@@ -4,7 +4,7 @@ import { supabase, isConfigured, type Category, type Hours, type Market, type St
 
 export type Profile = {
   id: string; first_name: string | null; last_name: string | null; email: string | null
-  home_city: string | null; home_state: string | null; home_zip: string | null; age_confirmed: boolean; is_admin: boolean
+  home_city: string | null; home_state: string | null; home_zip: string | null; age_confirmed: boolean; is_admin: boolean; seller_messages?: boolean
 }
 
 type Directory = {
