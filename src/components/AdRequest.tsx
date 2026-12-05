@@ -6,8 +6,8 @@ import { shortDate } from '../lib/util'
 import { Msg } from './ui'
 
 type MyAd = { id: string; headline: string; image_url: string | null; plan: string; price_cents: number; paid: boolean; status: string; review_note: string | null; starts_on: string; ends_on: string; views: number; clicks: number; route_adds: number }
-const PRICES = { storefront: { week: 10, month: 32, season: 72 }, market: { week: 25, month: 80, season: 181 } } as const
-const PLAN_LABEL = { week: '7 days', month: '30 days (25% off)', season: '90 days (another 25% off)' } as const
+const PRICES = { storefront: { week: 10, month: 32, season: 75 }, market: { week: 25, month: 80, season: 190 } } as const
+const PLAN_LABEL = { week: '7 days', month: '30 days (25% off)', season: '90 days (40% off)' } as const
 
 /** Featured ad request with thumbnail upload, for a Market or a Storefront owner. */
 export default function AdRequest({ type, ownerId, ownerName, freeWeek, onUsedFree }: { type: 'market' | 'storefront'; ownerId: string; ownerName: string; freeWeek?: boolean; onUsedFree?: () => void }) {
