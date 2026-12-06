@@ -8,6 +8,8 @@ import { OwnerHelp } from '../components/HelpDesk'
 import AdRequest from '../components/AdRequest'
 import OwnerGames from '../components/OwnerGames'
 import StaffLogins from '../components/StaffLogins'
+import VendorManagement from '../components/VendorManagement'
+import { useFeatures } from '../lib/features'
 import Workspaces, { type Space, type Todo } from '../components/Workspaces'
 import { isPaused } from '../components/Subscribe'
 import { Msg } from '../components/ui'
@@ -90,6 +92,7 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
   const [priv, setPriv] = useState<Private[]>([])
   const [stats, setStats] = useState<Record<string, number | null>>({})
   const [pin, setPin] = useState('')
+  const features = useFeatures()
   const [games, setGames] = useState<Game[]>([])
   const [openTickets, setOpenTickets] = useState(0)
   const [msg, setMsg] = useState<string | null>(null)
@@ -153,6 +156,9 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
     { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices']] },
     { key: 'setup', label: 'Market setup', icon: '⚙️', tabs: [['profile', 'Profile'], ['hours', 'Hours'], ['settings', 'Staff & settings'], ['help', 'Help']] },
   ]
+  // Provisioned modules. The database enforces the same switch, so hiding the tab is only the visible half.
+  if (features.has('vendor_mgmt')) SPACES.splice(2, 0, { key: 'vm', label: 'Vendor management', icon: '📋',
+    tabs: [['vm_vendors', 'Vendors'], ['vm_spaces', 'Spaces'], ['vm_agreements', 'Agreements'], ['vm_rent', 'Rent & ledger'], ['vm_docs', 'Documents']] })
   const active = booths.filter((b) => b.status === 'active')
   const now = Date.now()
   const todayGame = games.find((g) => g.status !== 'scheduled' || (g.window_start && new Date(g.window_start).getTime() - now < 12 * 36e5))
@@ -286,6 +292,7 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
         </div>
       )}
 
+      {tab.startsWith('vm_') && features.has('vendor_mgmt') && <VendorManagement marketId={m.id} marketName={m.name} tab={tab} booths={booths} />}
       {tab === 'games' && <OwnerGames marketId={m.id} activeBooths={booths.filter((b) => b.status === 'active').length} />}
       {tab === 'reports' && <OwnerReports type="market" id={m.id} name={m.name} />}
       {tab === 'customers' && <OwnerCustomers type="market" id={m.id} name={m.name} />}

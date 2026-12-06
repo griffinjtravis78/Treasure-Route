@@ -6,6 +6,8 @@ import { OwnerInvoices } from '../components/Invoices'
 import { OwnerHelp } from '../components/HelpDesk'
 import AdRequest from '../components/AdRequest'
 import Workspaces, { type Space, type Todo } from '../components/Workspaces'
+import VendorSelf from '../components/VendorSelf'
+import { useFeatures } from '../lib/features'
 import { isPaused } from '../components/Subscribe'
 import { Msg } from '../components/ui'
 import { useApp } from '../lib/state'
@@ -62,6 +64,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
   const { dir, session } = useApp()
   const market = dir.markets.find((m) => m.id === s.market_id)
   const [tab, setTab] = useState('overview')
+  const features = useFeatures()
   const [f, setF] = useState({ name: s.name, booth_number: s.booth_number ?? '', description: s.description ?? '' })
   const [cats, setCats] = useState<number[]>([])
   const [priv, setPriv] = useState({ first_name: '', last_name: '', email: '', phone: '', sales_tax_number: '', ein: '' })
@@ -131,7 +134,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
     { key: 'today', label: 'Today', icon: '☀️', tabs: [['overview', 'Today']] },
     { key: 'items', label: 'Items & Deals', icon: '🏷️', tabs: [['items', `Items (${products.length}/50)`], ['offers', 'Sales & discounts']] },
     { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad']] },
-    { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices']] },
+    { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices'], ...(features.has('vendor_mgmt') ? [['myrent', 'Rent & agreement'] as [string, string]] : [])] },
     { key: 'setup', label: 'My booth', icon: '⚙️', tabs: [['profile', 'Profile'], ['help', 'Help']] },
   ]
   const today = new Date().toISOString().slice(0, 10)
@@ -238,6 +241,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
       {tab === 'customers' && <OwnerCustomers type="storefront" id={s.id} name={s.name} />}
       {tab === 'messages' && <OwnerMessages type="storefront" id={s.id} name={s.name} />}
       {tab === 'help' && <OwnerHelp type="storefront" id={s.id} />}
+      {tab === 'myrent' && features.has('vendor_mgmt') && <VendorSelf marketId={s.market_id} marketName={market?.name} />}
       {tab === 'invoices' && <OwnerInvoices type="storefront" id={s.id} />}
       {tab === 'ads' && <AdRequest type="storefront" ownerId={s.id} ownerName={s.name} />}
       {tab === 'billing' && <Subscribe kind="storefront" email={session?.user.email} acct={s} onChange={onChange} />}
