@@ -19,6 +19,8 @@ export type Level = 'none' | 'view' | 'edit' | 'manage'
 export type MarketAccess = {
   market_id: string; name: string; city: string; status: string
   role: 'owner' | 'staff'; title: string | null
+  /** Team members: their Market's time clock is on, so they can clock in. */
+  clock?: boolean
   /** Modules that are switched on for this Market, with this person's level in each. */
   modules: Partial<Record<string, Level>>
 }
@@ -45,6 +47,7 @@ export const MODULES: { key: string; label: string; icon: string; core?: boolean
   { key: 'inventory', label: 'Inventory & tags', icon: '🏷️', levels: { view: 'Look up items and vendors', edit: 'Add, edit and print tags', manage: 'Also add and edit vendors' } },
   { key: 'holds', label: 'Holds & layaway', icon: '🛍️', levels: { view: 'See holds and layaways', edit: 'Start holds, take payments; finish them with Checkout: Edit', manage: 'Also cancel paid holds, refund, and set the rules' } },
   { key: 'audits', label: 'Audits & markdowns', icon: '🔍', levels: { view: 'See audits, schedules and aging inventory', edit: 'Audit booths, close follow-ups, set a vendor\'s markdowns at their request', manage: 'Also the Market markdown schedule and deleting audits' } },
+  { key: 'staffing', label: 'Schedule & time clock', icon: '🗓️', levels: { view: 'See the full schedule and everyone\'s hours', edit: 'Build and publish the schedule', manage: 'Also fix punches, approve time and export hours' } },
   { key: 'vendor_mgmt', label: 'Vendor management', icon: '📋', levels: { view: 'See vendors, agreements, rent and documents', edit: 'Change them and post rent', manage: 'Also delete vendors' } },
   { key: 'floor_plan', label: 'Floor plan', icon: '🗺️', levels: { view: 'See the floor plan', edit: 'Draw and change the floor plan' } },
 ]

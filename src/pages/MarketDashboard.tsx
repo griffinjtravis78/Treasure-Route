@@ -13,6 +13,7 @@ import ErpInventory from '../components/ErpInventory'
 import ErpSales from '../components/ErpSales'
 import Holds from '../components/Holds'
 import AuditsMarkdowns from '../components/AuditsMarkdowns'
+import Staffing, { TimeClock } from '../components/Staffing'
 import FloorPlanner from '../components/FloorPlanner'
 import { atLeast, useMarketAccess, type MarketAccess } from '../lib/features'
 import Workspaces, { type Space, type Todo } from '../components/Workspaces'
@@ -90,8 +91,9 @@ function StaffMarket({ a }: { a: MarketAccess }) {
   const floorTabs: [string, string][] = [...(lv('games', 'edit') ? [['games', 'Booth Bingo'] as [string, string]] : []), ...(lv('floor_plan') ? [['floor', 'Floor plan'] as [string, string]] : []),
     ...(lv('audits') ? [['audits', 'Audits & markdowns'] as [string, string]] : [])]
   if (floorTabs.length) SPACES.push({ key: 'booths', label: 'Vendors & Booths', icon: '🏬', tabs: floorTabs })
+  if (lv('staffing')) SPACES.push({ key: 'staff', label: 'Staff', icon: '🗓️', tabs: [['st_schedule', 'Schedule'], ['st_time', 'Time clock'], ['st_sheets', 'Timesheets']] })
   const levelWord = (k: string) => ({ view: 'View', edit: 'Edit', manage: 'Manage' } as Record<string, string>)[a.modules[k] ?? ''] ?? ''
-  const LABEL: Record<string, string> = { redeem: 'Coupons & prizes', games: 'Booth Bingo', checkout: 'Checkout', inventory: 'Inventory & tags', holds: 'Holds & layaway', audits: 'Audits & markdowns', vendor_mgmt: 'Vendor management', floor_plan: 'Floor plan' }
+  const LABEL: Record<string, string> = { redeem: 'Coupons & prizes', games: 'Booth Bingo', checkout: 'Checkout', inventory: 'Inventory & tags', holds: 'Holds & layaway', audits: 'Audits & markdowns', staffing: 'Schedule & time clock', vendor_mgmt: 'Vendor management', floor_plan: 'Floor plan' }
 
   return (
     <div className="card">
@@ -100,6 +102,7 @@ function StaffMarket({ a }: { a: MarketAccess }) {
       <Workspaces spaces={SPACES} tab={tab} setTab={setTab} />
       {tab === 'overview' && (
         <div className="stack">
+          {a.clock && <TimeClock marketId={a.market_id} />}
           <div className="row">
             {lv('checkout', 'edit') && <Link className="btn" to="/checkout">Open checkout</Link>}
             {lv('redeem', 'edit') && <Link className="btn secondary" to="/redeem">Redeem a coupon</Link>}
@@ -117,6 +120,7 @@ function StaffMarket({ a }: { a: MarketAccess }) {
       {tab.startsWith('vm_') && <VendorManagement marketId={a.market_id} marketName={a.name} tab={tab} booths={booths} />}
       {tab === 'floor' && <FloorPlanner marketId={a.market_id} />}
       {tab === 'audits' && <AuditsMarkdowns marketId={a.market_id} level={a.modules.audits ?? 'none'} />}
+      {tab.startsWith('st_') && <Staffing marketId={a.market_id} marketName={a.name} level={a.modules.staffing ?? 'none'} tab={tab} />}
       {tab === 'games' && <OwnerGames marketId={a.market_id} activeBooths={booths.filter((b) => b.status === 'active').length} />}
     </div>
   )
@@ -230,6 +234,7 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
     tabs: [...(features.has('inventory') ? [['erp_inventory', 'Inventory & tags'] as [string, string]] : []),
       ...(features.has('holds') ? [['erp_holds', 'Holds & layaway'] as [string, string]] : []),
       ...(features.has('checkout') ? [['erp_sales', 'Sales'], ['erp_settle', 'Vendor settlements'], ['erp_settings', 'Checkout settings']] as [string, string][] : [])] })
+  if (features.has('staffing')) SPACES.splice(SPACES.length - 1, 0, { key: 'staff', label: 'Staff', icon: '🗓️', tabs: [['st_schedule', 'Schedule'], ['st_time', 'Time clock'], ['st_sheets', 'Timesheets']] })
   if (features.has('vendor_mgmt')) SPACES.splice(2, 0, { key: 'vm', label: 'Vendor management', icon: '📋',
     tabs: [['vm_vendors', 'Vendors'], ['vm_spaces', 'Spaces'], ['vm_agreements', 'Agreements'], ['vm_rent', 'Rent & ledger'], ['vm_docs', 'Documents']] })
   const active = booths.filter((b) => b.status === 'active')
@@ -368,6 +373,7 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
       {tab === 'erp_inventory' && features.has('inventory') && <ErpInventory marketId={m.id} />}
       {['erp_sales', 'erp_settle', 'erp_settings'].includes(tab) && features.has('checkout') && <ErpSales marketId={m.id} marketName={m.name} tab={tab} />}
       {tab === 'audits' && features.has('audits') && <AuditsMarkdowns marketId={m.id} level="manage" />}
+      {tab.startsWith('st_') && features.has('staffing') && <Staffing marketId={m.id} marketName={m.name} level="manage" tab={tab} />}
       {tab === 'erp_holds' && features.has('holds') && <Holds marketId={m.id} marketName={m.name} level="manage" checkoutLevel={access?.modules.checkout} />}
       {tab.startsWith('vm_') && features.has('vendor_mgmt') && <VendorManagement marketId={m.id} marketName={m.name} tab={tab} booths={booths} />}
       {tab === 'games' && <OwnerGames marketId={m.id} activeBooths={booths.filter((b) => b.status === 'active').length} />}

@@ -10,7 +10,7 @@ type Member = { id: string; email: string; name: string | null; title: string | 
 const LEVEL_LABEL: Record<Level, string> = { none: 'No access', view: 'View', edit: 'Edit', manage: 'Manage' }
 const PRESETS: Record<string, { label: string; perms: Partial<Record<string, Level>> }> = {
   clerk: { label: 'Clerk: checkout and coupons', perms: { redeem: 'edit', checkout: 'edit', inventory: 'view', holds: 'edit' } },
-  floor: { label: 'Floor manager: runs the day', perms: { redeem: 'edit', games: 'edit', checkout: 'manage', inventory: 'edit', holds: 'manage', audits: 'edit', vendor_mgmt: 'view', floor_plan: 'view' } },
+  floor: { label: 'Floor manager: runs the day', perms: { redeem: 'edit', games: 'edit', checkout: 'manage', inventory: 'edit', holds: 'manage', audits: 'edit', staffing: 'edit', vendor_mgmt: 'view', floor_plan: 'view' } },
   books: { label: 'Bookkeeper: rent and settlements', perms: { vendor_mgmt: 'edit', checkout: 'manage' } },
   custom: { label: 'Custom: start with no access', perms: {} },
 }
@@ -88,6 +88,7 @@ export default function TeamModules({ marketId, onChanged }: { marketId: string;
         <h3 style={{ margin: 0 }}>Team</h3>
         <p className="small muted" style={{ margin: 0 }}>
           Give each person their own login and choose what they can do in each module. <strong>View</strong> lets them look; <strong>Edit</strong> lets them do the daily work; <strong>Manage</strong> adds money and settings in that module.
+          Everyone on the team can use the time clock when Schedule &amp; time clock is on; the levels decide who sees and changes the schedule and hours.
           Only you, the owner, can change modules, the team, your profile, customers and billing.
         </p>
         {team.length === 0 ? <p className="muted">No team members yet.</p> : (
