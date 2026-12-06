@@ -5,7 +5,7 @@ import { money, shortDate } from '../lib/util'
 import { Msg } from './ui'
 
 export type Item = { id: string; market_id: string; vendor_id: string; sku: string; title: string; description: string | null; category: string | null
-  price_cents: number; quantity: number; consignment: boolean; taxable: boolean; status: 'available' | 'sold' | 'removed'; created_at: string; sold_at: string | null }
+  price_cents: number; quantity: number; consignment: boolean; taxable: boolean; status: 'available' | 'on_hold' | 'sold' | 'removed'; created_at: string; sold_at: string | null }
 type V = { id: string; name: string; vendor_code: string | null }
 const dollars = (c: number) => money(c / 100)
 
@@ -22,7 +22,7 @@ export default function ErpInventory({ marketId, vendorId, vendorCode }: { marke
   const [items, setItems] = useState<Item[]>([])
   const [q, setQ] = useState('')
   const [who, setWho] = useState(vendorId ?? '')
-  const [status, setStatus] = useState<'available' | 'sold' | 'removed'>('available')
+  const [status, setStatus] = useState<'available' | 'on_hold' | 'sold' | 'removed'>('available')
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const blank = { vendor: vendorId ?? '', title: '', price: '', quantity: 1, category: '', description: '', consignment: false, taxable: true }
   const [f, setF] = useState(blank)
@@ -93,7 +93,7 @@ export default function ErpInventory({ marketId, vendorId, vendorCode }: { marke
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <input aria-label="Search items" placeholder="Search tag number or item" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '2 1 200px' }} />
         {!isVendor && <select aria-label="Vendor" value={who} onChange={(e) => setWho(e.target.value)}><option value="">All vendors</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.vendor_code} · {v.name}</option>)}</select>}
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="available">On the floor</option><option value="sold">Sold</option><option value="removed">Removed</option></select>
+        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="available">On the floor</option><option value="on_hold">On hold</option><option value="sold">Sold</option><option value="removed">Removed</option></select>
         <button className="secondary" disabled={!picked.size} onClick={printTags}>Print {picked.size || ''} tag{picked.size === 1 ? '' : 's'}</button>
       </div>
       {shown.length === 0 ? <p className="muted">No items here.</p> : <div className="table-wrap"><table>

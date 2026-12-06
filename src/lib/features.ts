@@ -43,6 +43,7 @@ export const MODULES: { key: string; label: string; icon: string; core?: boolean
   { key: 'games', label: 'Booth Bingo', icon: '🎲', core: true, levels: { edit: 'Schedule, start, pause and end games' } },
   { key: 'checkout', label: 'Checkout', icon: '🧾', levels: { view: 'See checkout settings', edit: 'Ring up sales; see their own sales', manage: 'All sales, voids, vendor settlements and checkout settings' } },
   { key: 'inventory', label: 'Inventory & tags', icon: '🏷️', levels: { view: 'Look up items and vendors', edit: 'Add, edit and print tags', manage: 'Also add and edit vendors' } },
+  { key: 'holds', label: 'Holds & layaway', icon: '🛍️', levels: { view: 'See holds and layaways', edit: 'Start holds, take payments; finish them with Checkout: Edit', manage: 'Also cancel paid holds, refund, and set the rules' } },
   { key: 'vendor_mgmt', label: 'Vendor management', icon: '📋', levels: { view: 'See vendors, agreements, rent and documents', edit: 'Change them and post rent', manage: 'Also delete vendors' } },
   { key: 'floor_plan', label: 'Floor plan', icon: '🗺️', levels: { view: 'See the floor plan', edit: 'Draw and change the floor plan' } },
 ]
