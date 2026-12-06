@@ -7,7 +7,7 @@ import { atLeast, type MarketAccess } from '../lib/features'
 import { errText, supabase } from '../lib/supabase'
 import { money } from '../lib/util'
 
-type Line = { key: string; item?: Item; vendor_id: string | null; description: string; unit_cents: number; qty: number; discount_cents: number; taxable: boolean }
+type Line = { key: string; item?: Item; vendor_id: string | null; description: string; unit_cents: number; qty: number; discount_cents: number; taxable: boolean; md_pct?: number }
 type Sale = { id: string; sale_number: string; sold_at: string; total_cents: number; method: string; status: string }
 type Receipt = { sale_number: string; lines: Line[]; subtotal: number; tax: number; total: number; method: string; tendered?: number; change?: number | null; at: Date }
 const dollars = (c: number) => money(c / 100)
@@ -65,14 +65,18 @@ export default function Checkout() {
     setScan(''); scanRef.current?.focus()
     const it = data as Item | null
     if (!it) return setErr(`No item with tag ${sku} at this Market.`)
-    if (it.status !== 'available') return setErr(`${sku} "${it.title}" is ${it.status === 'sold' ? 'already sold' : 'not on the floor'}.`)
+    if (it.status !== 'available') return setErr(`${sku} "${it.title}" is ${it.status === 'sold' ? 'already sold' : it.status === 'on_hold' ? 'on hold for a customer' : 'not on the floor'}.`)
+    // Markdown schedule the vendor chose (checkout applies it again on the server, so this is the preview the customer sees).
+    const { data: now } = await supabase.rpc('item_price_now', { p_item_id: it.id })
+    const pct = Number((now as { pct_off?: number } | null)?.pct_off ?? 0)
+    const md = (qty: number) => Math.round(it.price_cents * qty * pct / 100)
     setCart((c) => {
       const have = c.find((l) => l.item?.id === it.id)
       if (have) {
         if (have.qty >= it.quantity) { setErr(`Only ${it.quantity} of ${sku} in stock.`); return c }
-        return c.map((l) => (l === have ? { ...l, qty: l.qty + 1 } : l))
+        return c.map((l) => (l === have ? { ...l, qty: l.qty + 1, discount_cents: Math.max(l.discount_cents, md(l.qty + 1)) } : l))
       }
-      return [...c, { key: it.id, item: it, vendor_id: it.vendor_id, description: `${it.sku} ${it.title}`, unit_cents: it.price_cents, qty: 1, discount_cents: 0, taxable: it.taxable }]
+      return [...c, { key: it.id, item: it, vendor_id: it.vendor_id, description: `${it.sku} ${it.title}${pct ? ` (${pct}% markdown)` : ''}`, unit_cents: it.price_cents, qty: 1, discount_cents: md(1), taxable: it.taxable, md_pct: pct }]
     })
   }
   function addMisc(e: FormEvent) {

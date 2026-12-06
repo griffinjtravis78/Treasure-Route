@@ -44,6 +44,7 @@ export const MODULES: { key: string; label: string; icon: string; core?: boolean
   { key: 'checkout', label: 'Checkout', icon: '🧾', levels: { view: 'See checkout settings', edit: 'Ring up sales; see their own sales', manage: 'All sales, voids, vendor settlements and checkout settings' } },
   { key: 'inventory', label: 'Inventory & tags', icon: '🏷️', levels: { view: 'Look up items and vendors', edit: 'Add, edit and print tags', manage: 'Also add and edit vendors' } },
   { key: 'holds', label: 'Holds & layaway', icon: '🛍️', levels: { view: 'See holds and layaways', edit: 'Start holds, take payments; finish them with Checkout: Edit', manage: 'Also cancel paid holds, refund, and set the rules' } },
+  { key: 'audits', label: 'Audits & markdowns', icon: '🔍', levels: { view: 'See audits, schedules and aging inventory', edit: 'Audit booths, close follow-ups, set a vendor\'s markdowns at their request', manage: 'Also the Market markdown schedule and deleting audits' } },
   { key: 'vendor_mgmt', label: 'Vendor management', icon: '📋', levels: { view: 'See vendors, agreements, rent and documents', edit: 'Change them and post rent', manage: 'Also delete vendors' } },
   { key: 'floor_plan', label: 'Floor plan', icon: '🗺️', levels: { view: 'See the floor plan', edit: 'Draw and change the floor plan' } },
 ]

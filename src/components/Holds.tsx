@@ -5,7 +5,7 @@ import { money, shortDate } from '../lib/util'
 import { Msg } from './ui'
 
 type Item = { id: string; sku: string; title: string; price_cents: number; quantity: number; taxable: boolean; status: string }
-type Line = Item & { qty: number }
+type Line = Item & { qty: number; marked?: boolean }
 type Hold = {
   id: string; hold_number: string; kind: 'hold' | 'layaway'; customer_name: string; customer_phone: string | null; customer_email: string | null
   status: 'open' | 'completed' | 'canceled'; subtotal_cents: number; tax_cents: number; fee_cents: number; total_cents: number
@@ -154,7 +154,10 @@ function NewHold({ marketId, set, onCancel, onDone }: { marketId: string; set: S
     const it = data as Item
     const already = lines.find((l) => l.id === it.id)?.qty ?? 0
     if (it.status !== 'available' || it.quantity <= already) { setErr(`${it.title} (${it.sku}) is sold, on hold or out of stock.`); return }
-    setLines(already ? lines.map((l) => l.id === it.id ? { ...l, qty: l.qty + 1 } : l) : [...lines, { ...it, qty: 1 }]); setScan('')
+    // A hold locks in today's markdown, if the vendor has one.
+    const { data: now } = await supabase.rpc('item_price_now', { p_item_id: it.id })
+    const off = Number((now as { discount_cents?: number } | null)?.discount_cents ?? 0)
+    setLines(already ? lines.map((l) => l.id === it.id ? { ...l, qty: l.qty + 1 } : l) : [...lines, { ...it, price_cents: it.price_cents - off, qty: 1, marked: off > 0 }]); setScan('')
   }
   const sub = lines.reduce((t, l) => t + l.price_cents * l.qty, 0)
   const tax = Math.round(lines.filter((l) => l.taxable).reduce((t, l) => t + l.price_cents * l.qty, 0) * Number(set.sales_tax_pct) / 100)
@@ -187,7 +190,7 @@ function NewHold({ marketId, set, onCancel, onDone }: { marketId: string; set: S
       </div>
       {lines.length > 0 && (
         <div className="table-wrap"><table><tbody>
-          {lines.map((l) => <tr key={l.id}><td className="serial">{l.sku}</td><td>{l.title}</td><td>{l.qty > 1 ? `${l.qty} × ` : ''}{dollars(l.price_cents)}</td>
+          {lines.map((l) => <tr key={l.id}><td className="serial">{l.sku}</td><td>{l.title}{l.marked && <span className="pill" style={{ marginLeft: '.4rem' }}>Marked down</span>}</td><td>{l.qty > 1 ? `${l.qty} × ` : ''}{dollars(l.price_cents)}</td>
             <td><button type="button" className="ghost" onClick={() => setLines(lines.filter((x) => x.id !== l.id))}>Remove</button></td></tr>)}
           <tr><td colSpan={2} className="small muted">Subtotal {dollars(sub)} · Tax {dollars(tax)}{fee ? ` · Layaway fee ${dollars(fee)}` : ''}</td><td colSpan={2}><strong>Total {dollars(total)}</strong></td></tr>
         </tbody></table></div>

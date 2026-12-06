@@ -79,5 +79,6 @@ export function money(n: number | null | undefined) {
 
 export function shortDate(s: string | null) {
   if (!s) return ''
-  return new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  // A bare calendar date ("2027-02-04") would be read as midnight UTC and show a day early in the US; read it at local noon.
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T12:00:00` : s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }

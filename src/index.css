@@ -200,3 +200,4 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 .perm-table td, .perm-table th { vertical-align: top; }
 .perm-table th { font-size: .8rem; white-space: nowrap; }
 .perm-table select { min-width: 6.5rem; }
+.audit-checks { border: 1px solid var(--line); border-radius: 8px; padding: .75rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .4rem .9rem; }
