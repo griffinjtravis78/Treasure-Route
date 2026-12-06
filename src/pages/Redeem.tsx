@@ -11,7 +11,8 @@ type Check = { serial: string; title: string; percent_off: number | null; value_
 /** Clerk page: no app needed. Scan the coupon QR or type the serial, then redeem with the Market's staff PIN. */
 export default function Redeem() {
   const { serial: fromUrl } = useParams()
-  const { dir } = useApp()
+  const { dir, session } = useApp()
+  const [mine, setMine] = useState<{ id: string; name: string; city: string }[]>([])
   const [serial, setSerial] = useState(fromUrl ?? '')
   const [check, setCheck] = useState<Check | null>(null)
   const [marketId, setMarketId] = useState(() => localStorage.getItem('tr-clerk-market') ?? '')
@@ -28,11 +29,23 @@ export default function Redeem() {
     if ((data as Check).market_id && !marketId) setMarketId((data as Check).market_id!)
   }
   useEffect(() => { if (fromUrl) void look(fromUrl) }, [fromUrl]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Signed-in owners and staff redeem without the PIN.
+  useEffect(() => {
+    if (!session) { setMine([]); return }
+    supabase.rpc('my_redeem_markets').then(({ data }) => {
+      const list = (data ?? []) as { id: string; name: string; city: string }[]
+      setMine(list)
+      if (list.length && !list.some((m) => m.id === marketId)) setMarketId(list[0].id)
+    })
+  }, [session]) // eslint-disable-line react-hooks/exhaustive-deps
+  const asStaff = mine.length > 0
 
   async function redeem(e: FormEvent) {
     e.preventDefault(); setErr(null)
     try { localStorage.setItem('tr-clerk-market', marketId) } catch { /* ignore */ }
-    const { error } = await supabase.rpc('redeem_coupon', { p_serial: serial, p_market_id: marketId, p_pin: pin })
+    const { error } = asStaff
+      ? await supabase.rpc('staff_redeem_coupon', { p_serial: serial, p_market_id: marketId })
+      : await supabase.rpc('redeem_coupon', { p_serial: serial, p_market_id: marketId, p_pin: pin })
     if (error) { setErr(errText(error)); return }
     setMsg('✅ Redeemed. Apply the discount at the register.'); setPin('')
     await look()
@@ -42,7 +55,7 @@ export default function Redeem() {
   return (
     <div className="card stack" style={{ maxWidth: 560, margin: '0 auto' }}>
       <h1>Redeem a coupon</h1>
-      <p className="small muted">For Market clerks. Scan the shopper's coupon QR code, or type the serial number.</p>
+      <p className="small muted">For Market clerks. Scan the shopper's coupon QR code, or type the serial number. {asStaff ? '' : 'Have a staff login? Sign in first and you will not need the PIN.'}</p>
       <div className="row">
         <input aria-label="Serial number" placeholder="e.g. SALE-2026-001001" value={serial} onChange={(e) => setSerial(e.target.value.toUpperCase())} style={{ flex: 1 }} />
         <button onClick={() => look()} disabled={!serial}>Check</button>
@@ -62,10 +75,12 @@ export default function Redeem() {
           <label>Your Market
             <select required value={marketId} onChange={(e) => setMarketId(e.target.value)}>
               <option value="">Choose…</option>
-              {dir.markets.filter((m) => m.status === 'approved').map((m) => <option key={m.id} value={m.id}>{m.name} ({m.city})</option>)}
+              {(asStaff ? mine : dir.markets.filter((m) => m.status === 'approved')).map((m) => <option key={m.id} value={m.id}>{m.name} ({m.city})</option>)}
             </select>
           </label>
-          <label>Staff PIN<input type="password" inputMode="numeric" required value={pin} onChange={(e) => setPin(e.target.value)} /></label>
+          {asStaff
+            ? <p className="small muted" style={{ margin: 0 }}>Redeeming as {session?.user.email}. No PIN needed.</p>
+            : <label>Staff PIN<input type="password" inputMode="numeric" required value={pin} onChange={(e) => setPin(e.target.value)} /></label>}
           <button type="submit" className="coral">Redeem now</button>
         </form>
       )}

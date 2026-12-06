@@ -7,6 +7,7 @@ import { OwnerInvoices } from '../components/Invoices'
 import { OwnerHelp } from '../components/HelpDesk'
 import AdRequest from '../components/AdRequest'
 import OwnerGames from '../components/OwnerGames'
+import StaffLogins from '../components/StaffLogins'
 import { Msg } from '../components/ui'
 import { PILOT_STATES } from '../lib/config'
 import { useApp } from '../lib/state'
@@ -135,7 +136,7 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
   const fld = (k: keyof Market, l: string, type = 'text') => (
     <label>{l}<input type={type} value={(f[k] as string | number | null) ?? ''} onChange={(e) => setF({ ...f, [k]: type === 'number' ? (e.target.value ? Number(e.target.value) : null) : e.target.value })} /></label>
   )
-  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['hours', 'Hours'], ['vendors', 'Storefronts'], ['games', 'Booth Bingo'], ['settings', 'Settings & PIN'], ['reports', 'Reports'], ['customers', 'Customers'], ['messages', 'Messages'], ['ads', 'Featured ad'], ['invoices', 'Invoices'], ['billing', 'Subscription'], ['help', 'Help']]
+  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['hours', 'Hours'], ['vendors', 'Storefronts'], ['games', 'Booth Bingo'], ['settings', 'Staff & settings'], ['reports', 'Reports'], ['customers', 'Customers'], ['messages', 'Messages'], ['ads', 'Featured ad'], ['invoices', 'Invoices'], ['billing', 'Subscription'], ['help', 'Help']]
 
   return (
     <div className="card">
@@ -242,7 +243,9 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
           <h3>Staff PIN for coupon redemption</h3>
           <p className="small muted">Clerks enter this PIN on the redemption page (link at the bottom of every page). 4 to 8 digits.</p>
           <div className="row"><input type="password" inputMode="numeric" aria-label="New staff PIN" value={pin} onChange={(e) => setPin(e.target.value)} /><button onClick={savePin} disabled={!pin}>Set PIN</button></div>
-          <p className="small muted">Staff logins with their own accounts are planned; for the prototype the PIN covers clerks.</p>
+          <p className="small muted">The PIN is a backup for a shared counter device. Staff logins below are safer: each clerk uses their own account.</p>
+          <hr className="hr" />
+          <StaffLogins marketId={m.id} />
         </div>
       )}
 
