@@ -10,6 +10,8 @@ import QrLanding from './pages/QrLanding'
 import Wallet from './pages/Wallet'
 import Inbox from './pages/Inbox'
 import Account from './pages/Account'
+import Follow from './pages/Follow'
+import JoinLanding from './pages/JoinLanding'
 import Games from './pages/Games'
 import Redeem from './pages/Redeem'
 import MarketDashboard from './pages/MarketDashboard'
@@ -79,6 +81,8 @@ export default function App() {
           <Route path="/invoice/:id" element={<InvoicePage />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/help" element={<Help />} />
+          <Route path="/follow" element={<Follow />} />
+          <Route path="/join/:kind" element={<JoinLanding />} />
           <Route path="*" element={<p>Page not found. <NavLink to="/">Back to the map</NavLink></p>} />
         </Routes>
       </main>

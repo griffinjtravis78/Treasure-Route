@@ -147,3 +147,12 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 .open-dot { color: var(--teal-dark); font-weight: 600; }
 .route-btn { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; font-size: 1.2rem; line-height: 1; }
 .route-btn.on { background: var(--teal-soft); color: var(--teal-dark); border: 1px solid var(--teal); }
+
+/* follow and join pages */
+.follow-page { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.1rem; }
+.follow-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: .4rem; }
+.follow-head h1 { margin: .3rem 0 0; font-size: 2rem; }
+.follow-head p { margin: 0; }
+.follow-links { display: flex; flex-direction: column; gap: .7rem; }
+.follow-btn { width: 100%; min-height: 54px; font-size: 1.05rem; }
+.follow-sub { text-align: center; margin: .5rem 0 0; }

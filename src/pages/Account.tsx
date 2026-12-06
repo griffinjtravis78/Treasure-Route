@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Msg } from '../components/ui'
 import { useApp } from '../lib/state'
 import { errText, supabase } from '../lib/supabase'
@@ -15,7 +16,10 @@ type OptIn = { id: string; target_type: string; market_id: string | null; storef
 
 export default function Account() {
   const { session, profile, refreshProfile, dir } = useApp()
-  const [mode, setMode] = useState<'in' | 'up'>('in')
+  const nav = useNavigate()
+  const query = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
+  const next = query.get('next')
+  const [mode, setMode] = useState<'in' | 'up'>(query.get('mode') === 'up' ? 'up' : 'in')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [f, setF] = useState({ first_name: '', last_name: '', home_city: '', home_state: '', home_zip: '' })
@@ -30,6 +34,11 @@ export default function Account() {
     return null
   })
   const [err, setErr] = useState<string | null>(null)
+
+  // After signing in from a join page, go on to the dashboard it asked for (same-site paths only).
+  useEffect(() => {
+    if (session && next && next.startsWith('/') && !next.startsWith('//')) nav(next, { replace: true })
+  }, [session, next, nav])
 
   useEffect(() => {
     if (profile) {
