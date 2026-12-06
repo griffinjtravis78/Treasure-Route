@@ -184,3 +184,6 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
   .price-tag { break-inside: avoid; }
   .receipt { border: 0; box-shadow: none; max-width: 3in !important; font-size: 10pt; }
 }
+
+/* floor planner and booth map */
+.floor-svg { width: 100%; height: auto; display: block; background: #fff; border-radius: 8px; touch-action: none; user-select: none; }

@@ -1,3 +1,4 @@
+import BoothMap from '../components/BoothMap'
 import { isPaused } from '../components/Subscribe'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -83,6 +84,7 @@ export default function MarketPage() {
           </p>
         </div>
 
+        <BoothMap marketId={m.id} />
         <div className="card">
           <h2>Booths on Treasure Route ({booths.length})</h2>
           {booths.length === 0 && <p className="muted">No Storefronts have joined yet.</p>}

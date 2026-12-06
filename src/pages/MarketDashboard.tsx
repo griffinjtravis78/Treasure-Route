@@ -11,6 +11,7 @@ import StaffLogins from '../components/StaffLogins'
 import VendorManagement from '../components/VendorManagement'
 import ErpInventory from '../components/ErpInventory'
 import ErpSales from '../components/ErpSales'
+import FloorPlanner from '../components/FloorPlanner'
 import { useFeatures } from '../lib/features'
 import Workspaces, { type Space, type Todo } from '../components/Workspaces'
 import { isPaused } from '../components/Subscribe'
@@ -153,7 +154,7 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
   // Sales & Inventory joins them when checkout and inventory are built (Phase 3).
   const SPACES: Space[] = [
     { key: 'today', label: 'Today', icon: '☀️', tabs: [['overview', 'Today']] },
-    { key: 'booths', label: 'Vendors & Booths', icon: '🏬', tabs: [['vendors', 'Storefronts'], ['games', 'Booth Bingo']] },
+    { key: 'booths', label: 'Vendors & Booths', icon: '🏬', tabs: [['vendors', 'Storefronts'], ['games', 'Booth Bingo'], ...(features.has('floor_plan') ? [['floor', 'Floor plan'] as [string, string]] : [])] },
     { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad']] },
     { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices']] },
     { key: 'setup', label: 'Market setup', icon: '⚙️', tabs: [['profile', 'Profile'], ['hours', 'Hours'], ['settings', 'Staff & settings'], ['help', 'Help']] },
@@ -297,6 +298,7 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
         </div>
       )}
 
+      {tab === 'floor' && features.has('floor_plan') && <FloorPlanner marketId={m.id} />}
       {tab === 'erp_inventory' && features.has('inventory') && <ErpInventory marketId={m.id} />}
       {['erp_sales', 'erp_settle', 'erp_settings'].includes(tab) && features.has('checkout') && <ErpSales marketId={m.id} marketName={m.name} tab={tab} />}
       {tab.startsWith('vm_') && features.has('vendor_mgmt') && <VendorManagement marketId={m.id} marketName={m.name} tab={tab} booths={booths} />}
