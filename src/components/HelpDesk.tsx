@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { errText, supabase } from '../lib/supabase'
+import { errText, supabase, notify } from '../lib/supabase'
 import { Msg } from './ui'
 
 export type Ticket = { id: string; ticket_number: string; account_type: 'market' | 'storefront'; market_id: string | null; storefront_id: string | null
@@ -33,6 +33,7 @@ export function TicketThread({ ticket, admin, onChange }: { ticket: Ticket; admi
     const { error } = await supabase.rpc('reply_ticket', { p_ticket: ticket.id, p_body: body, p_status: admin ? 'waiting_on_owner' : null })
     setBusy(false)
     if (error) { setErr(errText(error)); return }
+    if (admin) void notify('ticket_reply', ticket.id)
     setBody(''); await load(); onChange()
   }
   return (
@@ -68,6 +69,7 @@ export function OwnerHelp({ type, id }: { type: 'market' | 'storefront'; id: str
     const { data, error } = await supabase.rpc('open_ticket', { p_type: type, p_id: id, p_category: f.category, p_subject: f.subject, p_body: f.body })
     if (error) { setErr(errText(error)); return }
     const r = data as { id: string; ticket_number: string }
+    void notify('ticket_new', r.id)
     setMsg(`Ticket ${r.ticket_number} sent. We'll reply here within 1 business day.`)
     setF({ category: 'billing', subject: '', body: '' }); await load(); setOpen(r.id)
   }

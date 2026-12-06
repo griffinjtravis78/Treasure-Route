@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { errText, supabase } from '../lib/supabase'
+import { errText, supabase, notify } from '../lib/supabase'
 import { day, invoiceState, usd, type Account, type Invoice } from './Invoices'
 import { Msg } from './ui'
 
@@ -37,7 +37,8 @@ export default function InvoicesAdmin() {
     const { data, error } = await supabase.rpc('admin_create_invoice', { p_account_id: f.account, p_due_on: f.due || null, p_notes: f.notes || null,
       p_lines: lines.filter((l) => l.description.trim()).map((l) => ({ description: l.description, quantity: l.quantity, unit_cents: Math.round(Number(l.dollars || 0) * 100) })) })
     if (error) { setErr(errText(error)); return }
-    setMsg(`Created ${data}.`); setF({ account: '', due: '', notes: '' }); setLines([blank()]); await load()
+    const emailed = await notify('invoice', data as string)
+    setMsg(`Created ${data}.${emailed ? ' Emailed to the account.' : ' Not emailed: email sending is not set up yet, so share the invoice link.'}`); setF({ account: '', due: '', notes: '' }); setLines([blank()]); await load()
   }
   async function setStatus(i: Invoice, status: 'paid' | 'void' | 'open') {
     const reason = status === 'paid' ? prompt('How was it paid? (card, check number, cash)') : status === 'void' ? prompt('Why void this invoice?') : ''
