@@ -37,9 +37,6 @@ export default function App() {
   }
   return (
     <>
-      {import.meta.env.VITE_PREVIEW && (
-        <div className="preview-banner no-print" role="status">PREVIEW: features in progress, not on the live site. It uses the live database, so test with demo accounts. <a href="../">Go to the live site</a></div>
-      )}
       <header className="topbar no-print">
         <div className="topbar-inner">
           <NavLink to="/" className="brand" aria-label="Treasure Route home">

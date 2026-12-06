@@ -170,5 +170,3 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 .todo.warn { background: #FFF6DD; }
 .todo span { flex: 1 1 260px; }
 @media (max-width: 600px) { .spaces button { flex: 1 1 45%; justify-content: flex-start; } }
-.preview-banner { background: #F2C14E; color: #1F2A30; text-align: center; padding: .45rem 1rem; font-size: .9rem; font-weight: 600; }
-.preview-banner a { color: #1F2A30; }
