@@ -204,3 +204,4 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 .sched td { vertical-align: top; min-width: 7rem; }
 .shift { display: flex; justify-content: space-between; gap: .25rem; background: var(--teal-soft); color: var(--teal-dark); border-radius: 6px; padding: .2rem .4rem; margin-bottom: .25rem; font-size: .8rem; }
 .shift.draft { background: #fff; border: 1px dashed var(--teal); }
+.side-col input { min-width: 0; }

@@ -14,6 +14,7 @@ import ErpSales from '../components/ErpSales'
 import Holds from '../components/Holds'
 import AuditsMarkdowns from '../components/AuditsMarkdowns'
 import Staffing, { TimeClock } from '../components/Staffing'
+import Rewards from '../components/Rewards'
 import FloorPlanner from '../components/FloorPlanner'
 import { atLeast, useMarketAccess, type MarketAccess } from '../lib/features'
 import Workspaces, { type Space, type Todo } from '../components/Workspaces'
@@ -91,9 +92,10 @@ function StaffMarket({ a }: { a: MarketAccess }) {
   const floorTabs: [string, string][] = [...(lv('games', 'edit') ? [['games', 'Booth Bingo'] as [string, string]] : []), ...(lv('floor_plan') ? [['floor', 'Floor plan'] as [string, string]] : []),
     ...(lv('audits') ? [['audits', 'Audits & markdowns'] as [string, string]] : [])]
   if (floorTabs.length) SPACES.push({ key: 'booths', label: 'Vendors & Booths', icon: '🏬', tabs: floorTabs })
+  if (lv('rewards')) SPACES.push({ key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['rw_cards', 'Gift cards'], ['rw_members', 'Rewards']] })
   if (lv('staffing')) SPACES.push({ key: 'staff', label: 'Staff', icon: '🗓️', tabs: [['st_schedule', 'Schedule'], ['st_time', 'Time clock'], ['st_sheets', 'Timesheets']] })
   const levelWord = (k: string) => ({ view: 'View', edit: 'Edit', manage: 'Manage' } as Record<string, string>)[a.modules[k] ?? ''] ?? ''
-  const LABEL: Record<string, string> = { redeem: 'Coupons & prizes', games: 'Booth Bingo', checkout: 'Checkout', inventory: 'Inventory & tags', holds: 'Holds & layaway', audits: 'Audits & markdowns', staffing: 'Schedule & time clock', vendor_mgmt: 'Vendor management', floor_plan: 'Floor plan' }
+  const LABEL: Record<string, string> = { redeem: 'Coupons & prizes', games: 'Booth Bingo', checkout: 'Checkout', inventory: 'Inventory & tags', holds: 'Holds & layaway', audits: 'Audits & markdowns', staffing: 'Schedule & time clock', rewards: 'Gift cards & loyalty', vendor_mgmt: 'Vendor management', floor_plan: 'Floor plan' }
 
   return (
     <div className="card">
@@ -120,6 +122,7 @@ function StaffMarket({ a }: { a: MarketAccess }) {
       {tab.startsWith('vm_') && <VendorManagement marketId={a.market_id} marketName={a.name} tab={tab} booths={booths} />}
       {tab === 'floor' && <FloorPlanner marketId={a.market_id} />}
       {tab === 'audits' && <AuditsMarkdowns marketId={a.market_id} level={a.modules.audits ?? 'none'} />}
+      {tab.startsWith('rw_') && <Rewards marketId={a.market_id} marketName={a.name} level={a.modules.rewards ?? 'none'} tab={tab} />}
       {tab.startsWith('st_') && <Staffing marketId={a.market_id} marketName={a.name} level={a.modules.staffing ?? 'none'} tab={tab} />}
       {tab === 'games' && <OwnerGames marketId={a.market_id} activeBooths={booths.filter((b) => b.status === 'active').length} />}
     </div>
@@ -225,7 +228,8 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
     { key: 'today', label: 'Today', icon: '☀️', tabs: [['overview', 'Today']] },
     { key: 'booths', label: 'Vendors & Booths', icon: '🏬', tabs: [['vendors', 'Storefronts'], ['games', 'Booth Bingo'], ...(features.has('floor_plan') ? [['floor', 'Floor plan'] as [string, string]] : []),
       ...(features.has('audits') ? [['audits', 'Audits & markdowns'] as [string, string]] : [])] },
-    { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad']] },
+    { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad'],
+      ...(features.has('rewards') ? [['rw_cards', 'Gift cards'], ['rw_members', 'Rewards']] as [string, string][] : [])] },
     { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices']] },
     { key: 'setup', label: 'Market setup', icon: '⚙️', tabs: [['profile', 'Profile'], ['hours', 'Hours'], ['team', 'Team & modules'], ['settings', 'Settings'], ['help', 'Help']] },
   ]
@@ -373,6 +377,7 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
       {tab === 'erp_inventory' && features.has('inventory') && <ErpInventory marketId={m.id} />}
       {['erp_sales', 'erp_settle', 'erp_settings'].includes(tab) && features.has('checkout') && <ErpSales marketId={m.id} marketName={m.name} tab={tab} />}
       {tab === 'audits' && features.has('audits') && <AuditsMarkdowns marketId={m.id} level="manage" />}
+      {tab.startsWith('rw_') && features.has('rewards') && <Rewards marketId={m.id} marketName={m.name} level="manage" tab={tab} />}
       {tab.startsWith('st_') && features.has('staffing') && <Staffing marketId={m.id} marketName={m.name} level="manage" tab={tab} />}
       {tab === 'erp_holds' && features.has('holds') && <Holds marketId={m.id} marketName={m.name} level="manage" checkoutLevel={access?.modules.checkout} />}
       {tab.startsWith('vm_') && features.has('vendor_mgmt') && <VendorManagement marketId={m.id} marketName={m.name} tab={tab} booths={booths} />}

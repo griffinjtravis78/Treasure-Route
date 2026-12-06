@@ -13,6 +13,7 @@ import Wallet from './pages/Wallet'
 import Inbox from './pages/Inbox'
 import Account from './pages/Account'
 import Follow from './pages/Follow'
+import GiftBalance from './pages/GiftBalance'
 import Legal from './pages/Legal'
 import Checkout from './pages/Checkout'
 import PrintTags from './pages/PrintTags'
@@ -90,6 +91,7 @@ export default function App() {
           <Route path="/admin" element={<Admin />} />
           <Route path="/help" element={<Help />} />
           <Route path="/follow" element={<Follow />} />
+          <Route path="/gift" element={<GiftBalance />} />
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/print/tags" element={<PrintTags />} />
           <Route path="/join/:kind" element={<JoinLanding />} />

@@ -5,7 +5,7 @@ import { money, shortDate } from '../lib/util'
 import { csv } from './OwnerTools'
 import { Msg } from './ui'
 
-type Sale = { id: string; sale_number: string; sold_at: string; subtotal_cents: number; tax_cents: number; total_cents: number; method: string; status: string; void_reason: string | null; clerk_id: string | null }
+type Sale = { id: string; sale_number: string; sold_at: string; subtotal_cents: number; tax_cents: number; total_cents: number; method: string; status: string; void_reason: string | null; clerk_id: string | null; tenders?: { kind: string; cents: number }[] | null }
 type PreviewRow = { vendor_id: string; name: string; vendor_code: string; lines: number; gross_cents: number; commission_pct: number; commission_cents: number; net_cents: number }
 type Settlement = { id: string; period_from: string; period_to: string; vendor_count: number; gross_cents: number; commission_cents: number; net_cents: number; created_at: string }
 const dollars = (c: number) => money(c / 100)
@@ -44,7 +44,8 @@ function Sales({ marketId, marketName, setMsg, setErr }: P & { marketName: strin
     if (error) setErr(errText(error)); else { setMsg(`Voided ${s.sale_number}.`); await load() }
   }
   const done = sales.filter((s) => s.status === 'completed')
-  const by = (m: string) => done.filter((s) => s.method === m).reduce((t, s) => t + s.total_cents, 0)
+  // A split sale (gift card, reward and cash, say) counts each part under its own way of paying.
+  const by = (m: string) => done.reduce((t, s) => t + (s.tenders?.length ? s.tenders.filter((x) => x.kind === m).reduce((a, x) => a + x.cents, 0) : s.method === m ? s.total_cents : 0), 0)
   return (
     <div className="stack">
       <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -55,7 +56,8 @@ function Sales({ marketId, marketName, setMsg, setErr }: P & { marketName: strin
       </div>
       <div className="grid">
         {[['Sales', done.length], ['Total taken', dollars(done.reduce((t, s) => t + s.total_cents, 0))], ['Sales tax', dollars(done.reduce((t, s) => t + s.tax_cents, 0))],
-          ['Cash', dollars(by('cash'))], ['Card', dollars(by('card'))], ['Check and other', dollars(by('check') + by('other'))]].map(([l, v]) =>
+          ['Cash', dollars(by('cash'))], ['Card', dollars(by('card'))], ['Check and other', dollars(by('check') + by('other'))],
+          ...(by('gift_card') || by('reward') ? [['Gift cards', dollars(by('gift_card'))], ['Rewards (Market-paid)', dollars(by('reward'))]] : [])].map(([l, v]) =>
           <div key={l as string} className="card"><div className="small muted">{l}</div><div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--teal)' }}>{v}</div></div>)}
       </div>
       <p className="small muted" style={{ margin: 0 }}>End of day: count the cash drawer and compare it with the Cash total above (plus your starting cash).</p>
