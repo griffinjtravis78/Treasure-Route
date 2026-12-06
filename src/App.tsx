@@ -11,6 +11,7 @@ import Wallet from './pages/Wallet'
 import Inbox from './pages/Inbox'
 import Account from './pages/Account'
 import Follow from './pages/Follow'
+import Legal from './pages/Legal'
 import JoinLanding from './pages/JoinLanding'
 import Games from './pages/Games'
 import Redeem from './pages/Redeem'
@@ -73,6 +74,7 @@ export default function App() {
           <Route path="/games" element={<Games />} />
           <Route path="/bingo/:id" element={<Bingo />} />
           <Route path="/legal/stops-agreement" element={<StopsAgreement />} />
+          <Route path="/legal/:doc" element={<Legal />} />
           <Route path="/redeem" element={<Redeem />} />
           <Route path="/redeem/:serial" element={<Redeem />} />
           <Route path="/owner/market" element={<MarketDashboard />} />
@@ -90,6 +92,7 @@ export default function App() {
         <SocialLinks />
         Treasure Route prototype · a Simmons &amp; Griffin Ventures division ·{' '}
         <NavLink to="/help">Help &amp; FAQ</NavLink> · <NavLink to="/redeem">Clerk redemption</NavLink> · <NavLink to="/legal/stops-agreement">Stops gift agreement</NavLink>
+        <br /><NavLink to="/legal/terms">Terms</NavLink> · <NavLink to="/legal/privacy">Privacy</NavLink> · <NavLink to="/legal/rules">Game rules</NavLink>
       </footer>
     </>
   )

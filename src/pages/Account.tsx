@@ -101,6 +101,7 @@ export default function Account() {
                 <p className="small muted" style={{ margin: 0 }}>When you scan a booth's QR code, that booth and its Market can send you up to one message a week each about sales and events, delivered in your Treasure Route inbox. They never see your email or phone. You get no more than 3 such messages a week in total, and you can turn any sender, or all of them, off in Account.</p>
               </>
             )}
+            {mode === 'up' && <p className="small muted" style={{ margin: 0 }}>By creating an account you agree to the <a href="#/legal/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="#/legal/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>}
             <button type="submit">{mode === 'in' ? 'Sign in' : 'Create free account'}</button>
             {mode === 'in' && <button type="button" className="ghost" onClick={async () => {
               if (!email) { setErr('Type your email first.'); return }

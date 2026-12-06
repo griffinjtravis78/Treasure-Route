@@ -156,3 +156,6 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 .follow-links { display: flex; flex-direction: column; gap: .7rem; }
 .follow-btn { width: 100%; min-height: 54px; font-size: 1.05rem; }
 .follow-sub { text-align: center; margin: .5rem 0 0; }
+.legal h2 { margin-top: .5rem; }
+.legal ul { margin: 0; padding-left: 1.2rem; }
+.legal li { margin-bottom: .35rem; }

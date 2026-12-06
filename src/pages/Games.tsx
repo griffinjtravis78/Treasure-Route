@@ -72,7 +72,7 @@ export default function Games() {
           })}</ul>
         </div>
       )}
-      <p className="small muted">No purchase necessary. Must be 18 or older to win. One win per person every 90 days. Official rules and free online entry will be posted before launch.</p>
+      <p className="small muted">No purchase necessary. Must be 18 or older to win. One win per person every 90 days. See the <Link to="/legal/rules">Official Game Rules</Link>.</p>
     </div>
   )
 }
