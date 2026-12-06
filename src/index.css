@@ -159,3 +159,14 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 .legal h2 { margin-top: .5rem; }
 .legal ul { margin: 0; padding-left: 1.2rem; }
 .legal li { margin-bottom: .35rem; }
+
+/* owner workspaces */
+.spaces { display: flex; gap: .5rem; flex-wrap: wrap; margin: .25rem 0 1rem; }
+.spaces button { background: var(--card); color: var(--ink); border: 1.5px solid var(--line); border-radius: 12px; padding: .55rem .9rem; font-size: 1rem; }
+.spaces button:hover { background: var(--teal-soft); color: var(--teal-dark); }
+.spaces button.on { background: var(--teal); border-color: var(--teal); color: #fff; }
+.space-icon { font-size: 1.15rem; }
+.todo { display: flex; gap: .75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: .6rem .8rem; border-radius: 10px; background: var(--teal-soft); }
+.todo.warn { background: #FFF6DD; }
+.todo span { flex: 1 1 260px; }
+@media (max-width: 600px) { .spaces button { flex: 1 1 45%; justify-content: flex-start; } }

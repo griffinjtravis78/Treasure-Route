@@ -5,6 +5,8 @@ import { OwnerCustomers, OwnerMessages, OwnerReports } from '../components/Owner
 import { OwnerInvoices } from '../components/Invoices'
 import { OwnerHelp } from '../components/HelpDesk'
 import AdRequest from '../components/AdRequest'
+import Workspaces, { type Space, type Todo } from '../components/Workspaces'
+import { isPaused } from '../components/Subscribe'
 import { Msg } from '../components/ui'
 import { useApp } from '../lib/state'
 import { errText, supabase, type Offer, type Product, type Storefront } from '../lib/supabase'
@@ -124,18 +126,42 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
     if (error) fail(error); else await onChange()
   }
 
-  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['items', `Items (${products.length}/50)`], ['offers', 'Sales & discounts'], ['reports', 'Reports'], ['customers', 'Customers'], ['messages', 'Messages'], ['ads', 'Featured ad'], ['invoices', 'Invoices'], ['billing', 'Subscription'], ['help', 'Help']]
+  // Vendor workspaces (business plan): Today, Items, Customers, Money, My booth. Studio joins in Phase 1.
+  const SPACES: Space[] = [
+    { key: 'today', label: 'Today', icon: '☀️', tabs: [['overview', 'Today']] },
+    { key: 'items', label: 'Items & Deals', icon: '🏷️', tabs: [['items', `Items (${products.length}/50)`], ['offers', 'Sales & discounts']] },
+    { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad']] },
+    { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices']] },
+    { key: 'setup', label: 'My booth', icon: '⚙️', tabs: [['profile', 'Profile'], ['help', 'Help']] },
+  ]
+  const today = new Date().toISOString().slice(0, 10)
+  const liveOffers = offers.filter((o) => o.active && o.starts_on <= today && (!o.ends_on || o.ends_on >= today))
+  const todos: Todo[] = [
+    ...(isPaused(s.subscription_status) ? [{ text: 'Your subscription needs attention. Shoppers cannot see your Storefront until it is paid.', action: { label: 'Subscription', tab: 'billing' }, tone: 'warn' as const }] : []),
+    ...(!f.description ? [{ text: 'Add a short description so shoppers know what you sell.', action: { label: 'Profile', tab: 'profile' } }] : []),
+    ...(cats.length === 0 ? [{ text: 'Pick your categories so shoppers searching for them find your booth.', action: { label: 'Profile', tab: 'profile' } }] : []),
+    ...(products.length < 5 ? [{ text: `Add some of your best items: ${products.length} listed so far (up to 50).`, action: { label: 'Items', tab: 'items' } }] : []),
+    ...(market?.allow_vendor_sales && liveOffers.length === 0 ? [{ text: 'Your Market allows vendor deals. Post a sale or a review discount to bring shoppers to your booth.', action: { label: 'Sales & discounts', tab: 'offers' } }] : []),
+  ]
   const KIND_LABEL = { sale: 'Certified sales flyer', review_discount: 'Review discount (any review)', signup_reward: 'Sign-up reward' }
 
   return (
     <div className="card">
       <h2>{s.name} <span className="pill coral">Booth {s.booth_number}</span></h2>
       <p className="small muted">at {market?.name}, {market?.city}</p>
-      <div className="tabs">{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <Workspaces spaces={SPACES} tab={tab} setTab={(t) => { setMsg(null); setErr(null); setTab(t) }} />
       <div style={{ marginBottom: '1rem' }}><Msg text={msg} /><Msg text={err} kind="error" /></div>
 
       {tab === 'overview' && (
         <div className="stack">
+          <div className="card stack" style={{ gap: '.6rem' }}>
+            <h3 style={{ margin: 0 }}>To do</h3>
+            {todos.length === 0 ? <p className="muted" style={{ margin: 0 }}>You're all caught up. ✓</p> : todos.map((t) => (
+              <div key={t.text} className={`todo ${t.tone ?? ''}`}>
+                <span>{t.text}</span>
+                {t.action?.tab && <button className="secondary" onClick={() => setTab(t.action!.tab!)}>{t.action.label}</button>}
+              </div>))}
+          </div>
           <div className="grid">
             {[['Reviews', stats.reviews], ['Average stars', stats.avg_stars], ['QR scans', stats.scans], ['Followers', stats.followers], ['List sign-ups', stats.signups], ['Coupons issued', stats.coupons_issued], ['Coupons redeemed', stats.coupons_redeemed]]
               .map(([l, v]) => <div key={l as string} className="card"><div className="small muted">{l}</div><div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--teal)' }}>{v ?? 0}</div></div>)}

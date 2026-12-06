@@ -64,7 +64,7 @@ export default function OwnerGames({ marketId, activeBooths }: { marketId: strin
                 {g.status === 'live' && <button className="secondary" onClick={() => act(g, 'pause')}>Pause</button>}
                 {g.status === 'paused' && <button onClick={() => act(g, 'resume')}>Resume</button>}
                 {['live', 'paused'].includes(g.status) && <button className="ghost" onClick={() => act(g, 'end')}>End</button>}
-                <Link className="btn ghost" to={`/bingo/${g.id}`}>View</Link>
+                <Link className="btn secondary" to={`/bingo/${g.id}`}>View</Link>
               </div></td>
             </tr>))}</tbody>
         </table></div>

@@ -8,10 +8,12 @@ import { OwnerHelp } from '../components/HelpDesk'
 import AdRequest from '../components/AdRequest'
 import OwnerGames from '../components/OwnerGames'
 import StaffLogins from '../components/StaffLogins'
+import Workspaces, { type Space, type Todo } from '../components/Workspaces'
+import { isPaused } from '../components/Subscribe'
 import { Msg } from '../components/ui'
 import { PILOT_STATES } from '../lib/config'
 import { useApp } from '../lib/state'
-import { errText, supabase, type Hours, type Market, type Storefront } from '../lib/supabase'
+import { errText, supabase, type Game, type Hours, type Market, type Storefront } from '../lib/supabase'
 import { DAYS, shortDate } from '../lib/util'
 
 type Code = { code: string; created_at: string; expires_at: string; used_at: string | null }
@@ -88,6 +90,8 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
   const [priv, setPriv] = useState<Private[]>([])
   const [stats, setStats] = useState<Record<string, number | null>>({})
   const [pin, setPin] = useState('')
+  const [games, setGames] = useState<Game[]>([])
+  const [openTickets, setOpenTickets] = useState(0)
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
 
@@ -99,6 +103,10 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
       supabase.from('storefront_private').select('*'),
       supabase.rpc('market_stats', { p_market_id: m.id }),
     ])
+    supabase.from('games').select('*').eq('market_id', m.id).eq('game_type', 'booth_bingo').in('status', ['scheduled', 'live', 'paused'])
+      .order('window_start').then(({ data }) => setGames((data ?? []) as Game[]))
+    supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('market_id', m.id).eq('status', 'waiting_on_owner')
+      .then(({ count }) => setOpenTickets(count ?? 0))
     const base = (h.data ?? []) as Hours[]
     setHours(DAYS.map((_, d) => base.find((x) => x.day === d) ?? { market_id: m.id, day: d, open_time: '09:00', close_time: '17:00', closed: false }))
     setCodes((c.data ?? []) as Code[]); setBooths((b.data ?? []) as Storefront[]); setPriv((p.data ?? []) as Private[]); setStats(s.data ?? {})
@@ -136,17 +144,46 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
   const fld = (k: keyof Market, l: string, type = 'text') => (
     <label>{l}<input type={type} value={(f[k] as string | number | null) ?? ''} onChange={(e) => setF({ ...f, [k]: type === 'number' ? (e.target.value ? Number(e.target.value) : null) : e.target.value })} /></label>
   )
-  const TABS = [['overview', 'Overview'], ['profile', 'Profile'], ['hours', 'Hours'], ['vendors', 'Storefronts'], ['games', 'Booth Bingo'], ['settings', 'Staff & settings'], ['reports', 'Reports'], ['customers', 'Customers'], ['messages', 'Messages'], ['ads', 'Featured ad'], ['invoices', 'Invoices'], ['billing', 'Subscription'], ['help', 'Help']]
+  // Five workspaces (business plan): Today, Vendors & Booths, Customers, Money, and Market setup.
+  // Sales & Inventory joins them when checkout and inventory are built (Phase 3).
+  const SPACES: Space[] = [
+    { key: 'today', label: 'Today', icon: '☀️', tabs: [['overview', 'Today']] },
+    { key: 'booths', label: 'Vendors & Booths', icon: '🏬', tabs: [['vendors', 'Storefronts'], ['games', 'Booth Bingo']] },
+    { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad']] },
+    { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices']] },
+    { key: 'setup', label: 'Market setup', icon: '⚙️', tabs: [['profile', 'Profile'], ['hours', 'Hours'], ['settings', 'Staff & settings'], ['help', 'Help']] },
+  ]
+  const active = booths.filter((b) => b.status === 'active')
+  const now = Date.now()
+  const todayGame = games.find((g) => g.status !== 'scheduled' || (g.window_start && new Date(g.window_start).getTime() - now < 12 * 36e5))
+  const todos: Todo[] = [
+    ...(m.status === 'pending' ? [{ text: 'Your Market is waiting for Treasure Route approval. Finish your profile and hours meanwhile.', action: { label: 'Profile', tab: 'profile' }, tone: 'warn' as const }] : []),
+    ...(isPaused(m.subscription_status) ? [{ text: 'Your subscription needs attention. Shoppers cannot see your Market until it is paid.', action: { label: 'Subscription', tab: 'billing' }, tone: 'warn' as const }] : []),
+    ...(openTickets ? [{ text: `Treasure Route answered ${openTickets} help request${openTickets > 1 ? 's' : ''} and is waiting on you.`, action: { label: 'Help', tab: 'help' }, tone: 'warn' as const }] : []),
+    ...(todayGame ? [{ text: todayGame.status === 'live' ? 'Booth Bingo is live right now.' : todayGame.status === 'paused' ? 'Booth Bingo is paused.' : `Booth Bingo starts ${new Date(todayGame.window_start!).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Press Start when you open.`, action: { label: 'Booth Bingo', tab: 'games' } }] : []),
+    ...(games.some((g) => g.status === 'scheduled' && !g.prize_gift_id) ? [{ text: 'A scheduled Booth Bingo game is waiting for Treasure Route to assign a prize.', action: { label: 'Booth Bingo', tab: 'games' } }] : []),
+    ...(active.filter((b) => b.subscription_status === 'past_due').length ? [{ text: `${active.filter((b) => b.subscription_status === 'past_due').length} booth${active.filter((b) => b.subscription_status === 'past_due').length > 1 ? 's are' : ' is'} behind on payment. Their listings are hidden until they pay.`, action: { label: 'Storefronts', tab: 'vendors' } }] : []),
+    ...(!f.photo_url ? [{ text: 'Add a storefront photo. Listings with a photo get more visits.', action: { label: 'Profile', tab: 'profile' } }] : []),
+    ...(active.length < 8 ? [{ text: `Invite more vendors: ${active.length} of your booths are on Treasure Route. Booth Bingo needs 8.`, action: { label: 'Create a code', tab: 'vendors' } }] : []),
+  ]
 
   return (
     <div className="card">
       <h2>{m.name}</h2>
       {m.status === 'pending' && <Msg kind="warn" text="Waiting for admin approval. You can set everything up now; shoppers will see your Market once it's approved." />}
-      <div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <Workspaces spaces={SPACES} tab={tab} setTab={(t) => { setMsg(null); setErr(null); setTab(t) }} />
       <div style={{ marginBottom: '1rem' }}><Msg text={msg} /><Msg text={err} kind="error" /></div>
 
       {tab === 'overview' && (
         <div className="stack">
+          <div className="card stack" style={{ gap: '.6rem' }}>
+            <h3 style={{ margin: 0 }}>To do</h3>
+            {todos.length === 0 ? <p className="muted" style={{ margin: 0 }}>You're all caught up. ✓</p> : todos.map((t) => (
+              <div key={t.text} className={`todo ${t.tone ?? ''}`}>
+                <span>{t.text}</span>
+                {t.action?.tab && <button className="secondary" onClick={() => setTab(t.action!.tab!)}>{t.action.label}</button>}
+              </div>))}
+          </div>
           <div className="grid">
             {[['Active Storefronts', stats.storefronts], ['Reviews', stats.reviews], ['Average stars', stats.avg_stars], ['QR scans', stats.scans], ['News sign-ups', stats.signups], ['Coupons issued', stats.coupons_issued], ['Coupons redeemed', stats.coupons_redeemed]]
               .map(([l, v]) => <div key={l as string} className="card"><div className="small muted">{l}</div><div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--teal)' }}>{v ?? 0}</div></div>)}
