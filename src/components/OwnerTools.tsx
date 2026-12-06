@@ -20,7 +20,7 @@ const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n
 const usd = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`
 const PLAN = { week: '7 days', month: '30 days', season: '90 days', comp: 'Free week', house: 'House' } as Record<string, string>
 
-function csv(name: string, rows: (string | number | null | boolean)[][]) {
+export function csv(name: string, rows: (string | number | null | boolean)[][]) {
   const text = rows.map((r) => r.map((v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }).join(',')).join('\n')
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click()

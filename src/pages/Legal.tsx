@@ -139,7 +139,7 @@ const DOCS: Record<string, Doc> = {
       <p>Data is sent over encrypted connections (HTTPS). Every database table has access rules so people can only see what they are allowed to see, and private owner details are limited to the owner, their Market and staff. No system is perfectly secure; if a breach affects you, we will tell you as the law requires.</p>
 
       <h2>7. Storage on your device</h2>
-      <p>The app saves a few things in your browser so it works smoothly: your planned route, your sign-in session and, on a clerk's device, which Market they redeem for. We do not use advertising cookies or cross-site trackers.</p>
+      <p>The app saves a few things in your browser so it works smoothly: your planned route, your sign-in session, a random visitor number used only to count visits, the flyer or QR code tag that brought you, and, on a clerk's device, which Market they redeem for. We do not use advertising cookies or cross-site trackers.</p>
 
       <h2>8. Changes and contact</h2>
       <p>We will post any changes here and update the date above; significant changes will also be announced in the app. Questions: {HELP} · {ADDRESS}</p>

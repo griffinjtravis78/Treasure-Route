@@ -1,4 +1,6 @@
-import { NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import { useEffect } from 'react'
+import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { track } from './lib/track'
 import { LogoMark, SocialLinks } from './components/ui'
 import { useApp } from './lib/state'
 import { isConfigured, supabase } from './lib/supabase'
@@ -27,6 +29,8 @@ import StopsAgreement from './pages/StopsAgreement'
 export default function App() {
   const { session, profile, unread, route } = useApp()
   const navigate = useNavigate()
+  const location = useLocation()
+  useEffect(() => { track('page_view', location.pathname) }, [location.pathname])
   async function signOut() {
     await supabase.auth.signOut()
     navigate('/account')

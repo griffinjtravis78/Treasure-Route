@@ -4,6 +4,7 @@ import MapView from '../components/MapView'
 import { Msg } from '../components/ui'
 import { useApp, type RouteStop } from '../lib/state'
 import { errText, supabase } from '../lib/supabase'
+import { track } from '../lib/track'
 import { appleMapsLink, googleMapsLink, orderStops, totalMiles, wazeLink, type LatLng } from '../lib/util'
 
 type Saved = { id: string; name: string; stops: RouteStop[]; created_at: string }
@@ -116,9 +117,9 @@ export default function RoutePlanner() {
           <h3>Open in your map app</h3>
           {start && navStops.length > 0 ? (
             <>
-              <a className="btn" href={googleMapsLink(start, navStops)} target="_blank" rel="noreferrer">Google Maps</a>
-              <a className="btn" href={appleMapsLink(start, navStops)} target="_blank" rel="noreferrer">Apple Maps</a>
-              <a className="btn" href={wazeLink(navStops[0])} target="_blank" rel="noreferrer">Waze (first stop)</a>
+              <a className="btn" href={googleMapsLink(start, navStops)} target="_blank" rel="noreferrer" onClick={() => track('directions_opened')}>Google Maps</a>
+              <a className="btn" href={appleMapsLink(start, navStops)} target="_blank" rel="noreferrer" onClick={() => track('directions_opened')}>Apple Maps</a>
+              <a className="btn" href={wazeLink(navStops[0])} target="_blank" rel="noreferrer" onClick={() => track('directions_opened')}>Waze (first stop)</a>
               <p className="small muted">Waze goes one stop at a time; come back here for the next one.</p>
             </>
           ) : <p className="small muted">Add at least two stops, or choose a different starting point.</p>}

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Msg } from '../components/ui'
 import { useApp } from '../lib/state'
 import { errText, supabase } from '../lib/supabase'
+import { firstSource, track } from '../lib/track'
 
 const DEMO = [
   ['Shopper', 'shopper@treasureroute.demo'],
@@ -42,6 +43,7 @@ export default function Account() {
 
   useEffect(() => {
     if (profile) {
+      void supabase.rpc('set_signup_source', { p_src: firstSource() })
       setF({ first_name: profile.first_name ?? '', last_name: profile.last_name ?? '', home_city: profile.home_city ?? '',
         home_state: profile.home_state ?? '', home_zip: profile.home_zip ?? '' })
       setAge(profile.age_confirmed)
@@ -56,8 +58,10 @@ export default function Account() {
   }
   async function signUp(e: FormEvent) {
     e.preventDefault(); setErr(null)
+    track('signup_started')
     const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + window.location.pathname, data: { first_name: f.first_name, last_name: f.last_name, app: 'treasure_route' } } })
     if (error) { setErr(errText(error)); return }
+    track('signup_done')
     if (!data.session) { setMsg('Check your email to confirm your account, then sign in.'); return }
     await supabase.from('profiles').update({ ...f, age_confirmed: age }).eq('id', data.user!.id)
     if (company) await supabase.rpc('opt_in', { p_target_type: 'company' })
