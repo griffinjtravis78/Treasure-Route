@@ -158,7 +158,7 @@ const DOCS: Record<string, Doc> = {
       <ul>
         <li>Anyone with a free Treasure Route account can play. Winners must be <strong>18 or older</strong> and legal residents of the United States.</li>
         <li>During the pilot, games are held only at participating Markets in Missouri, Kansas, Oklahoma and Arkansas.</li>
-        <li>Not eligible to win: employees and owners of Treasure Route and Simmons &amp; Griffin Ventures, owners and staff of the Market hosting the game, the vendor whose booth holds the winning code, the business that donated the prize, and members of their households.</li>
+        <li>Not eligible to win: employees and owners of Treasure Route and Simmons &amp; Griffin Ventures, owners, staff and vendors of the Market where the game is held, the business that donated the prize, and members of their households.</li>
         <li><strong>One win per person every 90 days</strong>, across all games. One account per person; extra accounts are disqualified.</li>
       </ul>
 

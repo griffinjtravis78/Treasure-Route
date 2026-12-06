@@ -150,7 +150,8 @@ function GamesAdmin() {
               <td>{shortDate(x.game_date + 'T12:00')}</td><td>{x.game_type.replace(/_/g, ' ')}{x.market_id && <div className="small muted">{dir.markets.find((m) => m.id === x.market_id)?.name} · {x.pattern.replace('_', ' ')} · {x.claim_minutes} min to claim</div>}</td>
               <td><span className={`pill ${x.status === 'live' ? 'coral' : 'grey'}`}>{x.status}</span>{!x.require_location && <div className="small muted">location check off</div>}</td>
               <td className="small">{fmt(x.window_start)} – {fmt(x.window_end)}</td>
-              <td className="small">{x.prize_title ?? <strong>No prize yet</strong>}
+              <td className="small">{x.prize_gift_id ? x.prize_title : <strong style={{ color: 'var(--coral-dark)' }}>No prize yet</strong>}
+                {x.scheduled_by && <div className="muted">Scheduled by the Market{x.owner_note ? `: “${x.owner_note}”` : ''}</div>}
                 {!['completed', 'cancelled'].includes(x.status) && giftChoices.length > 0 && <div><select aria-label="Assign or change prize" value="" onChange={(e) => assign(x, e.target.value)} style={{ marginTop: 4, maxWidth: 220 }}>
                   <option value="">{x.prize_title ? 'Change prize…' : 'Assign a prize…'}</option>
                   {giftChoices.map((c) => <option key={c.id} value={c.id}>{c.label} ({c.n} left)</option>)}</select></div>}
