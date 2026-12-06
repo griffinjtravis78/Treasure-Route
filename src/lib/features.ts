@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { useApp } from './state'
 
@@ -14,3 +14,35 @@ export function useFeatures() {
   }, [session])
   return { has: (key: string) => features.includes(key), features }
 }
+
+export type Level = 'none' | 'view' | 'edit' | 'manage'
+export type MarketAccess = {
+  market_id: string; name: string; city: string; status: string
+  role: 'owner' | 'staff'; title: string | null
+  /** Modules that are switched on for this Market, with this person's level in each. */
+  modules: Partial<Record<string, Level>>
+}
+const RANK: Record<Level, number> = { none: 0, view: 1, edit: 2, manage: 3 }
+export const atLeast = (have: Level | undefined, need: Level) => RANK[have ?? 'none'] >= RANK[need]
+
+/** Every Market this person owns or works at, with their level in each module. The database enforces the same levels. */
+export function useMarketAccess() {
+  const { session } = useApp()
+  const [list, setList] = useState<MarketAccess[] | null>(null)
+  const reload = useCallback(async () => {
+    if (!session) { setList([]); return }
+    const { data } = await supabase.rpc('my_market_access')
+    setList((data ?? []) as MarketAccess[])
+  }, [session])
+  useEffect(() => { void reload() }, [reload])
+  return { list, reload }
+}
+
+export const MODULES: { key: string; label: string; icon: string; core?: boolean; levels: Partial<Record<Level, string>> }[] = [
+  { key: 'redeem', label: 'Coupons & prizes', icon: '🎟️', core: true, levels: { edit: 'Redeem coupons and prizes at the counter' } },
+  { key: 'games', label: 'Booth Bingo', icon: '🎲', core: true, levels: { edit: 'Schedule, start, pause and end games' } },
+  { key: 'checkout', label: 'Checkout', icon: '🧾', levels: { view: 'See checkout settings', edit: 'Ring up sales; see their own sales', manage: 'All sales, voids, vendor settlements and checkout settings' } },
+  { key: 'inventory', label: 'Inventory & tags', icon: '🏷️', levels: { view: 'Look up items and vendors', edit: 'Add, edit and print tags', manage: 'Also add and edit vendors' } },
+  { key: 'vendor_mgmt', label: 'Vendor management', icon: '📋', levels: { view: 'See vendors, agreements, rent and documents', edit: 'Change them and post rent', manage: 'Also delete vendors' } },
+  { key: 'floor_plan', label: 'Floor plan', icon: '🗺️', levels: { view: 'See the floor plan', edit: 'Draw and change the floor plan' } },
+]

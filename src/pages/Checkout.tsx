@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { Item } from '../components/ErpInventory'
 import { Msg } from '../components/ui'
-import { useFeatures } from '../lib/features'
 import { useApp } from '../lib/state'
+import { atLeast, type MarketAccess } from '../lib/features'
 import { errText, supabase } from '../lib/supabase'
 import { money } from '../lib/util'
 
@@ -16,8 +16,7 @@ const lineTotal = (l: Line) => Math.max(l.unit_cents * l.qty - l.discount_cents,
 /** The counter: scan tags, ring untagged items for a vendor, take payment, print a receipt. Owners and staff logins only. */
 export default function Checkout() {
   const { session } = useApp()
-  const features = useFeatures()
-  const [markets, setMarkets] = useState<{ id: string; name: string; city: string }[]>([])
+  const [markets, setMarkets] = useState<{ id: string; name: string; city: string }[] | null>(null)
   const [marketId, setMarketId] = useState('')
   const [tax, setTax] = useState(0)
   const [note, setNote] = useState<string | null>(null)
@@ -35,8 +34,10 @@ export default function Checkout() {
 
   useEffect(() => {
     if (!session) return
-    supabase.rpc('my_redeem_markets').then(({ data }) => {
-      const list = (data ?? []) as { id: string; name: string; city: string }[]
+    // Markets where this person can ring sales (owner, or a team member with Checkout: Edit or Manage).
+    supabase.rpc('my_market_access').then(({ data }) => {
+      const list = ((data ?? []) as MarketAccess[]).filter((a) => atLeast(a.modules.checkout, 'edit'))
+        .map((a) => ({ id: a.market_id, name: a.name, city: a.city }))
       setMarkets(list)
       let saved = ''; try { saved = localStorage.getItem('tr-pos-market') ?? '' } catch { /* ignore */ }
       setMarketId(list.find((m) => m.id === saved)?.id ?? list[0]?.id ?? '')
@@ -100,8 +101,8 @@ export default function Checkout() {
   }
 
   if (!session) return <p><Link to="/account?next=%2Fcheckout">Sign in</Link> with your owner or staff login to use checkout.</p>
-  if (!features.has('checkout')) return <p>Checkout isn't turned on for your Market yet. Contact Treasure Route to join the pilot.</p>
-  if (!markets.length) return <p>Your login isn't set up for any Market's counter. Ask the owner to add you under Staff &amp; settings.</p>
+  if (markets === null) return <p className="muted">Loading…</p>
+  if (!markets.length) return <p>Checkout isn't available for your login. Market owners turn it on under <strong>Market setup → Team &amp; modules</strong> once Treasure Route has opened it to their Market; team members need <strong>Checkout: Edit</strong> there.</p>
   const market = markets.find((m) => m.id === marketId)
 
   if (receipt) return (

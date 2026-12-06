@@ -7,12 +7,12 @@ import { OwnerInvoices } from '../components/Invoices'
 import { OwnerHelp } from '../components/HelpDesk'
 import AdRequest from '../components/AdRequest'
 import OwnerGames from '../components/OwnerGames'
-import StaffLogins from '../components/StaffLogins'
+import TeamModules from '../components/TeamModules'
 import VendorManagement from '../components/VendorManagement'
 import ErpInventory from '../components/ErpInventory'
 import ErpSales from '../components/ErpSales'
 import FloorPlanner from '../components/FloorPlanner'
-import { useFeatures } from '../lib/features'
+import { atLeast, useMarketAccess, type MarketAccess } from '../lib/features'
 import Workspaces, { type Space, type Todo } from '../components/Workspaces'
 import { isPaused } from '../components/Subscribe'
 import { Msg } from '../components/ui'
@@ -29,31 +29,89 @@ export default function MarketDashboard() {
   const [markets, setMarkets] = useState<Market[]>([])
   const [selId, setSelId] = useState<string>('')
   const [loaded, setLoaded] = useState(false)
+  const { list: access, reload: reloadAccess } = useMarketAccess()
 
   const load = useCallback(async () => {
     if (!session) return
     const { data } = await supabase.from('markets').select('*').eq('owner_id', session.user.id).order('name')
     setMarkets((data ?? []) as Market[]); setLoaded(true)
-    if (data?.length && !selId) setSelId(data[0].id)
-  }, [session, selId])
+  }, [session])
   useEffect(() => { void load() }, [load])
+  // Markets this person owns come first, then the ones where they are on the team.
+  const staffAt = (access ?? []).filter((a) => a.role === 'staff')
+  useEffect(() => {
+    if (!loaded || access === null || selId) return
+    setSelId(markets[0]?.id ?? staffAt[0]?.market_id ?? '')
+  }, [loaded, access, markets, staffAt, selId])
 
   if (!session) return <p><Link to="/account">Sign in</Link> to manage a Market.</p>
-  if (!loaded) return <p className="muted">Loading…</p>
+  if (!loaded || access === null) return <p className="muted">Loading…</p>
   const m = markets.find((x) => x.id === selId)
+  const staff = staffAt.find((x) => x.market_id === selId)
+  const mine = access.find((x) => x.market_id === selId && x.role === 'owner')
+  const choices = [...markets.map((x) => ({ id: x.id, label: x.name })), ...staffAt.map((x) => ({ id: x.market_id, label: `${x.name} (team)` }))]
 
   return (
     <div className="stack">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ margin: 0 }}>My Market</h1>
-        {markets.length > 1 && (
+        {choices.length > 1 && (
           <select aria-label="Choose Market" value={selId} onChange={(e) => setSelId(e.target.value)}>
-            {markets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            {choices.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
           </select>
         )}
       </div>
-      {m ? <MarketManager key={m.id} m={m} onChange={async () => { await load(); await dir.reload() }} />
-        : <RegisterMarket onDone={async (id) => { setSelId(id); await load(); await dir.reload() }} />}
+      {m ? <MarketManager key={m.id} m={m} access={mine} onChange={async () => { await load(); await reloadAccess(); await dir.reload() }} />
+        : staff ? <StaffMarket key={staff.market_id} a={staff} />
+        : <RegisterMarket onDone={async (id) => { setSelId(id); await load(); await reloadAccess(); await dir.reload() }} />}
+    </div>
+  )
+}
+
+/** What a team member sees: only the modules the owner gave them, at their level. The database enforces the same levels. */
+function StaffMarket({ a }: { a: MarketAccess }) {
+  const [tab, setTab] = useState('overview')
+  const [booths, setBooths] = useState<Storefront[]>([])
+  const lv = (k: string, need: 'view' | 'edit' | 'manage' = 'view') => atLeast(a.modules[k], need)
+  useEffect(() => {
+    supabase.from('storefronts').select('*').eq('market_id', a.market_id).order('booth_number').then(({ data }) => setBooths((data ?? []) as Storefront[]))
+  }, [a.market_id])
+  const SPACES: Space[] = [{ key: 'today', label: 'Today', icon: '☀️', tabs: [['overview', 'Today']] }]
+  const erp: [string, string][] = [
+    ...(lv('inventory') ? [['erp_inventory', 'Inventory & tags'] as [string, string]] : []),
+    ...(lv('checkout', 'edit') ? [['erp_sales', lv('checkout', 'manage') ? 'Sales' : 'My sales'] as [string, string]] : []),
+    ...(lv('checkout', 'manage') ? [['erp_settle', 'Vendor settlements'], ['erp_settings', 'Checkout settings']] as [string, string][] : []),
+  ]
+  if (erp.length) SPACES.push({ key: 'erp', label: 'Sales & Inventory', icon: '🧾', tabs: erp })
+  if (lv('vendor_mgmt')) SPACES.push({ key: 'vm', label: 'Vendor management', icon: '📋', tabs: [['vm_vendors', 'Vendors'], ['vm_spaces', 'Spaces'], ['vm_agreements', 'Agreements'], ['vm_rent', 'Rent & ledger'], ['vm_docs', 'Documents']] })
+  const floorTabs: [string, string][] = [...(lv('games', 'edit') ? [['games', 'Booth Bingo'] as [string, string]] : []), ...(lv('floor_plan') ? [['floor', 'Floor plan'] as [string, string]] : [])]
+  if (floorTabs.length) SPACES.push({ key: 'booths', label: 'Vendors & Booths', icon: '🏬', tabs: floorTabs })
+  const levelWord = (k: string) => ({ view: 'View', edit: 'Edit', manage: 'Manage' } as Record<string, string>)[a.modules[k] ?? ''] ?? ''
+  const LABEL: Record<string, string> = { redeem: 'Coupons & prizes', games: 'Booth Bingo', checkout: 'Checkout', inventory: 'Inventory & tags', vendor_mgmt: 'Vendor management', floor_plan: 'Floor plan' }
+
+  return (
+    <div className="card">
+      <h2 style={{ marginBottom: 0 }}>{a.name}</h2>
+      <p className="small muted">{a.title ? `${a.title} · ` : ''}Team member. The Market owner chooses what you can do here.</p>
+      <Workspaces spaces={SPACES} tab={tab} setTab={setTab} />
+      {tab === 'overview' && (
+        <div className="stack">
+          <div className="row">
+            {lv('checkout', 'edit') && <Link className="btn" to="/checkout">Open checkout</Link>}
+            {lv('redeem', 'edit') && <Link className="btn secondary" to="/redeem">Redeem a coupon</Link>}
+          </div>
+          <div className="card stack" style={{ gap: '.4rem' }}>
+            <strong>Your access</strong>
+            {Object.keys(a.modules).length === 0 ? <p className="muted" style={{ margin: 0 }}>The owner has not given you access to any module yet.</p>
+              : Object.keys(a.modules).map((k) => <div key={k} className="small">{LABEL[k] ?? k}: <strong>{levelWord(k)}</strong></div>)}
+          </div>
+        </div>
+      )}
+      {tab === 'erp_inventory' && <ErpInventory marketId={a.market_id} />}
+      {['erp_sales', 'erp_settle', 'erp_settings'].includes(tab) && <ErpSales marketId={a.market_id} marketName={a.name} tab={tab} />}
+      {tab.startsWith('vm_') && <VendorManagement marketId={a.market_id} marketName={a.name} tab={tab} booths={booths} />}
+      {tab === 'floor' && <FloorPlanner marketId={a.market_id} />}
+      {tab === 'games' && <OwnerGames marketId={a.market_id} activeBooths={booths.filter((b) => b.status === 'active').length} />}
     </div>
   )
 }
@@ -85,7 +143,7 @@ function RegisterMarket({ onDone }: { onDone: (id: string) => void }) {
   )
 }
 
-function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<void> }) {
+function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAccess; onChange: () => Promise<void> }) {
   const { session } = useApp()
   const [tab, setTab] = useState('overview')
   const [f, setF] = useState(m)
@@ -95,7 +153,8 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
   const [priv, setPriv] = useState<Private[]>([])
   const [stats, setStats] = useState<Record<string, number | null>>({})
   const [pin, setPin] = useState('')
-  const features = useFeatures()
+  // Modules that are provisioned to this Market and switched on in Team & modules.
+  const features = { has: (k: string) => !!access?.modules[k] }
   const [games, setGames] = useState<Game[]>([])
   const [openTickets, setOpenTickets] = useState(0)
   const [msg, setMsg] = useState<string | null>(null)
@@ -157,7 +216,7 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
     { key: 'booths', label: 'Vendors & Booths', icon: '🏬', tabs: [['vendors', 'Storefronts'], ['games', 'Booth Bingo'], ...(features.has('floor_plan') ? [['floor', 'Floor plan'] as [string, string]] : [])] },
     { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad']] },
     { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices']] },
-    { key: 'setup', label: 'Market setup', icon: '⚙️', tabs: [['profile', 'Profile'], ['hours', 'Hours'], ['settings', 'Staff & settings'], ['help', 'Help']] },
+    { key: 'setup', label: 'Market setup', icon: '⚙️', tabs: [['profile', 'Profile'], ['hours', 'Hours'], ['team', 'Team & modules'], ['settings', 'Settings'], ['help', 'Help']] },
   ]
   // Provisioned modules. The database enforces the same switch, so hiding the tab is only the visible half.
   if (features.has('inventory') || features.has('checkout')) SPACES.splice(2, 0, { key: 'erp', label: 'Sales & Inventory', icon: '🧾',
@@ -292,11 +351,10 @@ function MarketManager({ m, onChange }: { m: Market; onChange: () => Promise<voi
           <h3>Staff PIN for coupon redemption</h3>
           <p className="small muted">Clerks enter this PIN on the redemption page (link at the bottom of every page). 4 to 8 digits.</p>
           <div className="row"><input type="password" inputMode="numeric" aria-label="New staff PIN" value={pin} onChange={(e) => setPin(e.target.value)} /><button onClick={savePin} disabled={!pin}>Set PIN</button></div>
-          <p className="small muted">The PIN is a backup for a shared counter device. Staff logins below are safer: each clerk uses their own account.</p>
-          <hr className="hr" />
-          <StaffLogins marketId={m.id} />
+          <p className="small muted">The PIN is a backup for a shared counter device. Team logins are safer: each person uses their own account. Add them in <button className="linklike" onClick={() => setTab('team')}>Team &amp; modules</button>.</p>
         </div>
       )}
+      {tab === 'team' && <TeamModules marketId={m.id} onChanged={onChange} />}
 
       {tab === 'floor' && features.has('floor_plan') && <FloorPlanner marketId={m.id} />}
       {tab === 'erp_inventory' && features.has('inventory') && <ErpInventory marketId={m.id} />}

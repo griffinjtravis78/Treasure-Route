@@ -187,3 +187,16 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 
 /* floor planner and booth map */
 .floor-svg { width: 100%; height: auto; display: block; background: #fff; border-radius: 8px; touch-action: none; user-select: none; }
+
+/* Team & modules (Market config portal) */
+.linklike { background: none; border: 0; padding: 0; color: var(--teal-dark); text-decoration: underline; cursor: pointer; font: inherit; min-height: 0; }
+.module-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .75rem; }
+.module-card { gap: .4rem; display: flex; flex-direction: column; opacity: .8; }
+.module-card.on { opacity: 1; border-color: var(--teal); }
+.pill.muted { background: #EEF1F1; color: var(--muted); }
+.module-card label.switch { display: inline-flex; flex-direction: row; align-items: center; gap: .35rem; font-size: .85rem; cursor: pointer; margin: 0; }
+.module-card .row { flex-wrap: nowrap; gap: .5rem; }
+.module-card .switch input { margin: 0; width: 2.4rem; height: 1.3rem; accent-color: var(--teal); }
+.perm-table td, .perm-table th { vertical-align: top; }
+.perm-table th { font-size: .8rem; white-space: nowrap; }
+.perm-table select { min-width: 6.5rem; }
