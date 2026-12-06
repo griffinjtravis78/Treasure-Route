@@ -14,6 +14,8 @@ import Inbox from './pages/Inbox'
 import Account from './pages/Account'
 import Follow from './pages/Follow'
 import Legal from './pages/Legal'
+import Checkout from './pages/Checkout'
+import PrintTags from './pages/PrintTags'
 import JoinLanding from './pages/JoinLanding'
 import Games from './pages/Games'
 import Redeem from './pages/Redeem'
@@ -88,6 +90,8 @@ export default function App() {
           <Route path="/admin" element={<Admin />} />
           <Route path="/help" element={<Help />} />
           <Route path="/follow" element={<Follow />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/print/tags" element={<PrintTags />} />
           <Route path="/join/:kind" element={<JoinLanding />} />
           <Route path="*" element={<p>Page not found. <NavLink to="/">Back to the map</NavLink></p>} />
         </Routes>

@@ -170,3 +170,17 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 .todo.warn { background: #FFF6DD; }
 .todo span { flex: 1 1 260px; }
 @media (max-width: 600px) { .spaces button { flex: 1 1 45%; justify-content: flex-start; } }
+
+/* price tags: 2" x 1", three across on letter paper */
+.tag-sheet { display: grid; grid-template-columns: repeat(3, 2in); gap: .12in .2in; justify-content: center; }
+.price-tag { width: 2in; height: 1in; box-sizing: border-box; border: 1px dashed #b9c4c2; border-radius: 4px; padding: .05in .08in; display: flex; flex-direction: column; justify-content: space-between; background: #fff; color: #000; overflow: hidden; }
+.price-tag-top { display: flex; justify-content: space-between; gap: .06in; font-size: 9pt; line-height: 1.1; }
+.price-tag-title { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.price-tag-top strong { font-size: 11pt; white-space: nowrap; }
+.price-tag svg { width: 100%; height: .5in; }
+@media print {
+  @page { size: letter; margin: .4in; }
+  .tag-sheet { gap: .12in .2in; }
+  .price-tag { break-inside: avoid; }
+  .receipt { border: 0; box-shadow: none; max-width: 3in !important; font-size: 10pt; }
+}

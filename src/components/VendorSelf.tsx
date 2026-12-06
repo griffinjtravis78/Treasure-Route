@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { money, shortDate } from '../lib/util'
-import { DOC_LABEL, KIND_LABEL, docState, type Agreement, type Doc, type Entry } from './VendorManagement'
+import { DOC_LABEL, KIND_LABEL, REDUCES, docState, type Agreement, type Doc, type Entry } from './VendorManagement'
 
 const dollars = (c: number) => money(c / 100)
 
@@ -21,12 +21,12 @@ export default function VendorSelf({ marketId, marketName }: { marketId: string;
   if (!loaded) return null
   if (!ags.length && !ledger.length && !docs.length)
     return <p className="muted">{marketName ?? 'Your Market'} has not set up your rental records on Treasure Route yet. Ask them to link your Storefront in their vendor list.</p>
-  const bal = ledger.reduce((t, e) => t + (['payment', 'credit'].includes(e.kind) ? -e.amount_cents : e.amount_cents), 0)
+  const bal = ledger.reduce((t, e) => t + (REDUCES.includes(e.kind) ? -e.amount_cents : e.amount_cents), 0)
   const cur = ags.find((a) => a.status === 'active')
   return (
     <div className="stack">
       <div className="grid">
-        <div className="card"><div className="small muted">{bal >= 0 ? 'You owe' : 'Your credit'}</div><div style={{ fontSize: '1.6rem', fontWeight: 700, color: bal > 0 ? 'var(--coral-dark)' : 'var(--teal)' }}>{dollars(Math.abs(bal))}</div></div>
+        <div className="card"><div className="small muted">{bal >= 0 ? 'You owe' : 'Owed to you'}</div><div style={{ fontSize: '1.6rem', fontWeight: 700, color: bal > 0 ? 'var(--coral-dark)' : 'var(--teal)' }}>{dollars(Math.abs(bal))}</div></div>
         {cur && <div className="card"><div className="small muted">Monthly rent</div><div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--teal)' }}>{dollars(cur.rent_cents)}</div><div className="small muted">due on day {cur.billing_day}</div></div>}
       </div>
       <p className="small muted" style={{ margin: 0 }}>Pay rent the way {marketName ?? 'your Market'} asks; they record payments here. Online rent payment is coming in a later version.</p>
@@ -36,10 +36,10 @@ export default function VendorSelf({ marketId, marketName }: { marketId: string;
           {a.deposit_cents ? ` · deposit ${dollars(a.deposit_cents)}` : ''}{a.commission_pct ? ` · ${a.commission_pct}% commission` : ''}{a.late_fee_cents ? ` · late fee ${dollars(a.late_fee_cents)}` : ''}</div>
         {a.terms && <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{a.terms}</div>}
       </div>)}
-      {ledger.length > 0 && <div className="card table-wrap"><h3 style={{ marginTop: 0 }}>Rent history</h3><table>
+      {ledger.length > 0 && <div className="card table-wrap"><h3 style={{ marginTop: 0 }}>Account history</h3><table>
         <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Memo</th></tr></thead>
         <tbody>{ledger.map((e) => <tr key={e.id}><td className="small">{shortDate(e.entry_on + 'T12:00')}</td><td className="small">{KIND_LABEL[e.kind]}</td>
-          <td>{['payment', 'credit'].includes(e.kind) ? '−' : ''}{dollars(e.amount_cents)}</td><td className="small">{e.memo}</td></tr>)}</tbody></table></div>}
+          <td>{REDUCES.includes(e.kind) ? '−' : ''}{dollars(e.amount_cents)}</td><td className="small">{e.memo}</td></tr>)}</tbody></table></div>}
       {docs.length > 0 && <div className="card table-wrap"><h3 style={{ marginTop: 0 }}>Documents on file</h3><table>
         <tbody>{docs.map((d) => { const st = docState(d); return <tr key={d.id}><td>{DOC_LABEL[d.kind]}</td><td className="small">{d.expires_on ? `expires ${shortDate(d.expires_on + 'T12:00')}` : ''}</td><td><span className={`pill ${st.cls}`}>{st.label}</span></td></tr> })}</tbody></table></div>}
     </div>

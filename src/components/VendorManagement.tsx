@@ -19,7 +19,9 @@ const dollars = (c: number) => money(c / 100)
 const cents = (s: string) => Math.round(Number(s || 0) * 100)
 const today = () => new Date().toISOString().slice(0, 10)
 const thisMonth = () => new Date().toISOString().slice(0, 7)
-export const KIND_LABEL: Record<string, string> = { rent: 'Rent', late_fee: 'Late fee', other_charge: 'Charge', payment: 'Payment', credit: 'Credit' }
+export const KIND_LABEL: Record<string, string> = { rent: 'Rent', late_fee: 'Late fee', other_charge: 'Charge', payment: 'Payment', credit: 'Credit', sales_credit: 'Sales (your share)', payout: 'Payout to vendor' }
+/** Money the vendor owes goes up with charges and payouts, down with payments, credits and their share of sales. */
+export const REDUCES = ['payment', 'credit', 'sales_credit']
 export const DOC_LABEL: Record<string, string> = { sales_tax_permit: 'Sales tax permit', insurance: 'Insurance certificate', business_license: 'Business license', id: 'Photo ID', agreement: 'Signed agreement', other: 'Other' }
 const STATUS_LABEL: Record<string, string> = { applicant: 'Applicant', waitlist: 'Waitlist', active: 'Active', former: 'Former' }
 export function docState(d: Doc) {
@@ -63,7 +65,7 @@ export default function VendorManagement({ marketId, marketName, tab, booths }: 
   const occupied = new Set(activeAg.map((a) => a.space_id).filter(Boolean))
   const balance = useMemo(() => {
     const b = new Map<string, number>()
-    for (const e of ledger) b.set(e.vendor_id, (b.get(e.vendor_id) ?? 0) + (['payment', 'credit'].includes(e.kind) ? -e.amount_cents : e.amount_cents))
+    for (const e of ledger) b.set(e.vendor_id, (b.get(e.vendor_id) ?? 0) + (REDUCES.includes(e.kind) ? -e.amount_cents : e.amount_cents))
     return b
   }, [ledger])
   const docAlerts = docs.filter((d) => ['Expired', 'Expires soon'].includes(docState(d).label))
@@ -292,13 +294,13 @@ function Rent({ marketId, marketName, vendors, activeAg, ledger, balance, vName,
       </div>
       {owing.length > 0 && <div className="card table-wrap"><h3 style={{ marginTop: 0 }}>Balances</h3><table>
         <thead><tr><th>Vendor</th><th>Balance</th><th></th></tr></thead>
-        <tbody>{owing.map(({ v, b }) => <tr key={v.id}><td>{vName.get(v.id)}</td><td style={{ color: b > 0 ? 'var(--coral-dark)' : 'var(--teal)' }}>{b > 0 ? dollars(b) : `${dollars(-b)} credit`}</td>
-          <td><button className="ghost" onClick={() => setF({ ...f, vendor: v.id, kind: 'payment', amount: b > 0 ? String(b / 100) : '' })}>Record payment</button></td></tr>)}</tbody></table></div>}
+        <tbody>{owing.map(({ v, b }) => <tr key={v.id}><td>{vName.get(v.id)}</td><td style={{ color: b > 0 ? 'var(--coral-dark)' : 'var(--teal)' }}>{b > 0 ? dollars(b) : `You owe them ${dollars(-b)}`}</td>
+          <td><button className="ghost" onClick={() => setF({ ...f, vendor: v.id, kind: b > 0 ? 'payment' : 'payout', amount: String(Math.abs(b) / 100) })}>{b > 0 ? 'Record payment' : 'Record payout'}</button></td></tr>)}</tbody></table></div>}
       <form className="card stack" onSubmit={add}>
         <h3 style={{ margin: 0 }}>Record a payment or charge</h3>
         <div className="form-grid">
           <label>Vendor<select required value={f.vendor} onChange={(e) => setF({ ...f, vendor: e.target.value })}><option value="">Choose…</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
-          <label>Type<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{['payment', 'late_fee', 'other_charge', 'credit'].map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
+          <label>Type<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{['payment', 'payout', 'late_fee', 'other_charge', 'credit'].map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
           <label>Amount ($)<input type="number" required min={0.01} step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
           {f.kind === 'payment' && <label>Paid by<select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>{['cash', 'check', 'card', 'transfer', 'other'].map((k) => <option key={k}>{k}</option>)}</select></label>}
           <label>Date<input type="date" required value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} /></label>
@@ -309,11 +311,11 @@ function Rent({ marketId, marketName, vendors, activeAg, ledger, balance, vName,
       <div className="card table-wrap">
         <div className="row" style={{ justifyContent: 'space-between' }}><h3 style={{ margin: 0 }}>Ledger</h3>
           <div className="row"><select aria-label="Filter by vendor" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">All vendors</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
-            <button className="secondary" onClick={() => csv(`${marketName} vendor ledger.csv`, [['Date', 'Vendor', 'Type', 'Amount', 'Method', 'Memo'], ...shown.map((e) => [e.entry_on, vName.get(e.vendor_id) ?? '', KIND_LABEL[e.kind], ((['payment', 'credit'].includes(e.kind) ? -1 : 1) * e.amount_cents / 100).toFixed(2), e.method ?? '', e.memo ?? ''])])}>Download CSV</button></div></div>
+            <button className="secondary" onClick={() => csv(`${marketName} vendor ledger.csv`, [['Date', 'Vendor', 'Type', 'Amount', 'Method', 'Memo'], ...shown.map((e) => [e.entry_on, vName.get(e.vendor_id) ?? '', KIND_LABEL[e.kind], ((REDUCES.includes(e.kind) ? -1 : 1) * e.amount_cents / 100).toFixed(2), e.method ?? '', e.memo ?? ''])])}>Download CSV</button></div></div>
         {shown.length === 0 ? <p className="muted">No entries yet.</p> : <table>
           <thead><tr><th>Date</th><th>Vendor</th><th>Type</th><th>Amount</th><th>Memo</th></tr></thead>
           <tbody>{shown.slice(0, 200).map((e) => <tr key={e.id}><td className="small">{shortDate(e.entry_on + 'T12:00')}</td><td>{vName.get(e.vendor_id)}</td><td className="small">{KIND_LABEL[e.kind]}{e.method ? ` · ${e.method}` : ''}</td>
-            <td style={{ color: ['payment', 'credit'].includes(e.kind) ? 'var(--teal)' : undefined }}>{['payment', 'credit'].includes(e.kind) ? '−' : ''}{dollars(e.amount_cents)}</td><td className="small">{e.memo}</td></tr>)}</tbody></table>}
+            <td style={{ color: REDUCES.includes(e.kind) ? 'var(--teal)' : undefined }}>{REDUCES.includes(e.kind) ? '−' : ''}{dollars(e.amount_cents)}</td><td className="small">{e.memo}</td></tr>)}</tbody></table>}
       </div>
     </div>
   )

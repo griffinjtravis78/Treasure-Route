@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { Msg } from '../components/ui'
 import { useApp } from '../lib/state'
 import { errText, supabase } from '../lib/supabase'
@@ -55,6 +55,7 @@ export default function Redeem() {
   return (
     <div className="card stack" style={{ maxWidth: 560, margin: '0 auto' }}>
       <h1>Redeem a coupon</h1>
+      {asStaff && <p className="small"><Link to="/checkout">Ring a sale at Checkout →</Link></p>}
       <p className="small muted">For Market clerks. Scan the shopper's coupon QR code, or type the serial number. {asStaff ? '' : 'Have a staff login? Sign in first and you will not need the PIN.'}</p>
       <div className="row">
         <input aria-label="Serial number" placeholder="e.g. SALE-2026-001001" value={serial} onChange={(e) => setSerial(e.target.value.toUpperCase())} style={{ flex: 1 }} />
