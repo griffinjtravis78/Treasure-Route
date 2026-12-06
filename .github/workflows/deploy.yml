@@ -1,7 +1,9 @@
 name: Deploy to GitHub Pages
+# The live site is built from main. Work in progress on the vendor-management branch is built into
+# /preview/ on the same site (marked PREVIEW, hidden from search engines), so it never shows on the live pages.
 on:
   push:
-    branches: [main]
+    branches: [main, vendor-management]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,16 +17,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: live
+      - uses: actions/checkout@v4
+        with:
+          ref: vendor-management
+          path: preview
+        continue-on-error: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
+      - name: Build the live site
+        working-directory: live
+        run: npm ci && npm run build
+      - name: Build the preview
+        if: hashFiles('preview/package.json') != ''
+        working-directory: preview
+        env:
+          VITE_PREVIEW: '1'
+        run: |
+          npm ci && npm run build
+          sed -i 's#<head>#<head><meta name="robots" content="noindex, nofollow">#' dist/index.html
+          mkdir -p ../live/dist/preview && cp -r dist/. ../live/dist/preview/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: live/dist
   deploy:
     needs: build
     runs-on: ubuntu-latest
