@@ -9,7 +9,7 @@ import AgreementDocs from './AgreementDocs'
 // and only works when the Market is provisioned for vendor management.
 
 export type VmVendor = { id: string; market_id: string; name: string; business_name: string | null; email: string | null; phone: string | null
-  storefront_id: string | null; status: 'applicant' | 'waitlist' | 'active' | 'former'; categories: string | null; waitlist_since: string | null; notes: string | null }
+  storefront_id: string | null; status: 'applicant' | 'waitlist' | 'active' | 'former'; vendor_code?: string | null; categories: string | null; waitlist_since: string | null; notes: string | null }
 type Space = { id: string; label: string; kind: string; size: string | null; monthly_rate_cents: number; status: 'available' | 'held' | 'inactive'; notes: string | null }
 export type Agreement = { id: string; vendor_id: string; space_id: string | null; start_on: string; end_on: string | null; rent_cents: number; billing_day: number
   deposit_cents: number; commission_pct: number; late_fee_cents: number; status: 'active' | 'ended'; terms: string | null }
@@ -117,6 +117,13 @@ function Vendors({ marketId, vendors, booths, balance, pending, docs, ok, fail, 
     setEditing(v.id)
     setF({ name: v.name, business_name: v.business_name ?? '', email: v.email ?? '', phone: v.phone ?? '', status: v.status, categories: v.categories ?? '', storefront_id: v.storefront_id ?? '', notes: v.notes ?? '' })
   }
+  async function boothCode(v: VmVendor) {
+    const booth = prompt(`Booth number for ${v.name}? Their tag code becomes the booth number plus -1 (or -2 for a second vendor sharing the booth), e.g. 12-1.`, '')
+    if (!booth) return
+    const { data, error } = await supabase.rpc('vm_assign_booth_code', { p_vendor_id: v.id, p_booth: booth })
+    if (error) return fail(error)
+    ok(`${v.name}'s tag code is now ${data}. New tags print as ${data}-0001 and up; tags already printed keep their numbers and still credit ${v.name}.`); await load()
+  }
   async function importBooths() {
     const add = booths.filter((b) => b.status === 'active' && !linked.has(b.id)).map((b) => ({ market_id: marketId, name: b.name, storefront_id: b.id, status: 'active' }))
     if (!add.length) return ok('Every Treasure Route Storefront at your Market is already in your vendor list.')
@@ -135,11 +142,12 @@ function Vendors({ marketId, vendors, booths, balance, pending, docs, ok, fail, 
       </div>
       {list.length === 0 ? <p className="muted">No vendors here yet.</p> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>Vendor</th><th>Status</th><th>Contact</th><th>On Treasure Route</th><th>Balance</th><th>Sales to settle</th><th>Documents</th><th></th></tr></thead>
+          <thead><tr><th>Vendor</th><th>Tag code</th><th>Status</th><th>Contact</th><th>On Treasure Route</th><th>Balance</th><th>Sales to settle</th><th>Documents</th><th></th></tr></thead>
           <tbody>{list.map((v) => {
             const bal = balance.get(v.id) ?? 0, pend = pending.get(v.id), vd = docs.filter((d) => d.vendor_id === v.id)
             return <tr key={v.id}>
               <td><strong>{v.name}</strong>{v.business_name && <div className="small muted">{v.business_name}</div>}{v.categories && <div className="small muted">{v.categories}</div>}</td>
+              <td className="small">{v.vendor_code ? <code>{v.vendor_code}</code> : '—'}{v.status !== 'former' && <div><button className="linklike small" onClick={() => boothCode(v)}>Use booth number</button></div>}</td>
               <td><span className="pill grey">{STATUS_LABEL[v.status]}</span>{v.status === 'waitlist' && v.waitlist_since && <div className="small muted">since {shortDate(v.waitlist_since + 'T12:00')}</div>}</td>
               <td className="small">{v.email}{v.phone && <div>{v.phone}</div>}</td>
               <td className="small">{v.storefront_id ? `✓ ${booths.find((b) => b.id === v.storefront_id)?.name ?? 'Linked'}` : '—'}</td>
@@ -225,6 +233,7 @@ function Agreements({ marketId, vendors, spaces, ags, occupied, vName, sLabel, o
   const [f, setF] = useState(blank)
   useEffect(() => { if (defPct != null) setF((x) => (x.commission === '' ? { ...x, commission: String(defPct) } : x)) }, [defPct])
   const [showEnded, setShowEnded] = useState(false)
+  const [useBooth, setUseBooth] = useState(true)
   const free = spaces.filter((s) => s.status !== 'inactive' && !occupied.has(s.id))
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -232,7 +241,13 @@ function Agreements({ marketId, vendors, spaces, ags, occupied, vName, sLabel, o
       rent_cents: cents(f.rent), billing_day: f.day, deposit_cents: cents(f.deposit), commission_pct: Number(f.commission || 0), late_fee_cents: cents(f.late), terms: f.terms || null })
     if (error) return fail(error)
     await supabase.from('vm_vendors').update({ status: 'active', waitlist_since: null }).eq('id', f.vendor).in('status', ['applicant', 'waitlist'])
-    ok('Agreement added. Prepare & send it for signature above, and post its rent from Rent & ledger.'); setF(blank); await load()
+    let codeNote = ''
+    const sp = spaces.find((x) => x.id === f.space)
+    if (useBooth && sp) {
+      const { data: code, error: ce } = await supabase.rpc('vm_assign_booth_code', { p_vendor_id: f.vendor, p_booth: sp.label })
+      codeNote = ce ? ` Tag code not changed: ${errText(ce)}` : ` Their tag code is ${code}.`
+    }
+    ok(`Agreement added.${codeNote} Prepare & send it for signature above, and post its rent from Rent & ledger.`); setF(blank); await load()
   }
   async function end(a: Agreement) {
     const on = prompt('End date (YYYY-MM-DD). The space opens up for a new vendor.', today())
@@ -268,6 +283,7 @@ function Agreements({ marketId, vendors, spaces, ags, occupied, vName, sLabel, o
             <span className="small muted">This vendor's rate. Starts at your default{defPct != null ? ` (${defPct}%)` : ''}; change it for this vendor if you agreed on a different rate.</span></label>
           <label>Late fee ($)<input type="number" min={0} step="0.01" value={f.late} onChange={(e) => setF({ ...f, late: e.target.value })} /></label>
         </div>
+        {f.space && <label className="inline"><input type="checkbox" checked={useBooth} onChange={(e) => setUseBooth(e.target.checked)} /> Use the booth number as this vendor's tag code (for example {spaces.find((x) => x.id === f.space)?.label.replace(/[^A-Za-z0-9]/g, '').toUpperCase()}-1; a second vendor sharing the booth gets -2)</label>}
         <label>Terms (shown to the vendor)<textarea rows={3} maxLength={4000} value={f.terms} onChange={(e) => setF({ ...f, terms: e.target.value })} placeholder="e.g. 30 days' notice to leave; booth must be staffed or stocked; no food sales" /></label>
         <button type="submit">Add agreement</button>
       </form>

@@ -181,7 +181,7 @@ export default function Checkout() {
       <div className="split">
         <div className="main-col stack">
           <form className="card row" onSubmit={addScan}>
-            <input ref={scanRef} autoFocus aria-label="Scan or type a tag number" placeholder="Scan a tag or type its number (e.g. V12-0042)" value={scan} onChange={(e) => setScan(e.target.value)} style={{ flex: '1 1 240px', fontSize: '1.1rem' }} />
+            <input ref={scanRef} autoFocus aria-label="Scan or type a tag number" placeholder="Scan a tag or type its number (e.g. 12-1-0042)" value={scan} onChange={(e) => setScan(e.target.value)} style={{ flex: '1 1 240px', fontSize: '1.1rem' }} />
             <button type="submit">Add</button>
           </form>
           <div className="card table-wrap">

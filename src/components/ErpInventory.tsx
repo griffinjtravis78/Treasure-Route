@@ -104,7 +104,7 @@ export default function ErpInventory({ marketId, vendorId, vendorCode }: { marke
           <label className="inline"><input type="checkbox" checked={f.taxable} onChange={(e) => setF({ ...f, taxable: e.target.checked })} /> Charge sales tax</label>
           <label className="inline"><input type="checkbox" checked={f.consignment} onChange={(e) => setF({ ...f, consignment: e.target.checked })} /> Consignment item</label>
         </div>
-        <p className="small muted" style={{ margin: 0 }}>Treasure Route gives each item a tag number like V12-0042 (your vendor code, then a count). Print the tag and attach it; the counter scans it at checkout.</p>
+        <p className="small muted" style={{ margin: 0 }}>Treasure Route gives each item a tag number like 12-1-0042 (your booth code, then a count). Print the tag and attach it; the counter scans it at checkout.</p>
         <div className="row"><button type="submit">{editing ? 'Save item' : 'Add item'}</button>{editing && <button type="button" className="ghost" onClick={() => { setEditing(null); setF(blank) }}>Cancel</button>}</div>
       </form>
 
