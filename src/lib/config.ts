@@ -7,6 +7,35 @@ export const PRICES = {
 
 export const SETUP_FEE = { market: 9.99, storefront: 4.99 }
 
+/** Market operating-system plans (setup included). Stripe Payment Links, test mode. */
+export const MARKET_TIERS = [
+  { key: 'starter', name: 'Market Starter', monthly: 79, annual: 790, for: 'Small flea markets and booth halls',
+    includes: 'Market listing + booth rental, floor plan editor, vendor portal, rent ledger, agreements with e-signing, waitlist and applications, training library',
+    links: { monthly: 'https://buy.stripe.com/test_14AeVe8ANeP17h95YR6g80n', annual: 'https://buy.stripe.com/test_7sY3cwg3fdKXdFxdrj6g80o' } },
+  { key: 'pro', name: 'Market Pro', monthly: 179, annual: 1790, for: 'Antique malls and consignment shops',
+    includes: 'Starter + 2 registers, inventory and consignment, vendor settlements, holds and layaway, markdown rules, gift cards and loyalty, staff and time clock, accounting export',
+    links: { monthly: 'https://buy.stripe.com/test_6oUdRa6sF9uHbxp5YR6g80p', annual: 'https://buy.stripe.com/test_9B6eVe18l5er1WPgDv6g80q' } },
+  { key: 'mall', name: 'Market Mall', monthly: 299, annual: 2990, for: 'Large malls and multi-hall Markets',
+    includes: 'Pro + unlimited registers, estate intake, pricing guide, facilities and work orders, compliance tracking, training reports, Social Pro, priority support',
+    links: { monthly: 'https://buy.stripe.com/test_fZueVe04heP16d50Ex6g80r', annual: 'https://buy.stripe.com/test_5kQaEYdV7fT56d5fzr6g80s' } },
+] as const
+
+/** Add-ons. `link` buys it; items without a link are billed another way. */
+export const ADDONS = {
+  market: [
+    { key: 'extra_register', name: 'Extra register', price: '$15 a month each', note: 'For Market Pro, which includes 2. Choose how many at checkout. Mall includes unlimited.', link: 'https://buy.stripe.com/test_14A6oI2cp6iv8ldbjb6g80t' },
+    { key: 'extra_location', name: 'Extra location', price: '$99 a month', note: 'A second Market under the same owner.', link: 'https://buy.stripe.com/test_5kQ00k6sF6ivcBt5YR6g80u' },
+    { key: 'social_pro', name: 'Social Pro', price: '$29 a month', note: 'Content calendar, vendor post approvals, 5 networks. Included in Mall.', link: 'https://buy.stripe.com/test_9B63cwg3f9uHbxpfzr6g80v' },
+    { key: 'migration', name: 'Setup and data migration: standard', price: '$199 one time', note: 'We import your vendors, booths and inventory from a spreadsheet or another system.', link: 'https://buy.stripe.com/test_9B6cN64kx8qDgRJevn6g80x' },
+    { key: 'migration', name: 'Setup and data migration: full', price: '$499 one time', note: 'Larger Markets: inventory history, opening balances and a guided go-live.', link: 'https://buy.stripe.com/test_bJebJ2bMZfT544X2MF6g80y' },
+    { key: 'processing', name: 'Card processing', price: "Stripe's rate + 0.35% (Starter, Pro) or + 0.25% (Mall)", note: 'Charged per sale through Stripe once card payments are connected. No monthly fee.', link: null },
+    { key: 'hardware', name: 'Hardware', price: 'At cost', note: 'Card readers, receipt printers and label printers. Ask us for a quote.', link: null },
+  ],
+  storefront: [
+    { key: 'social_basic', name: 'Social Basic', price: '$5 a month', note: 'Compose and schedule posts and send them to your Market to share.', link: 'https://buy.stripe.com/test_9B67sMaIVbCPbxpfzr6g80w' },
+  ],
+} as const
+
 /** Stripe Payment Links (test mode). Every link accepts promotion codes at checkout. */
 export const SUB_LINKS = {
   // new accounts and anyone coming back after lapsing: plan + one-time setup fee

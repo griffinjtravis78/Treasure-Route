@@ -113,6 +113,17 @@ function Settle({ marketId, setMsg, setErr }: P) {
 
 function Settings({ marketId, setMsg, setErr }: P) {
   const [f, setF] = useState({ tax: '', commission: '', note: '' })
+  const [rates, setRates] = useState<{ name: string; pct: number; from: string }[]>([])
+  useEffect(() => {
+    Promise.all([supabase.from('vm_vendors').select('id, name, vendor_code, commission_pct, is_house, status').eq('market_id', marketId).eq('status', 'active'),
+      supabase.from('vm_agreements').select('vendor_id, commission_pct, start_on').eq('market_id', marketId).eq('status', 'active')]).then(([v, a]) => {
+      const ag = new Map(((a.data ?? []) as { vendor_id: string; commission_pct: number }[]).map((x) => [x.vendor_id, Number(x.commission_pct)]))
+      setRates(((v.data ?? []) as { id: string; name: string; vendor_code: string | null; commission_pct: number | null; is_house: boolean }[]).filter((x) => !x.is_house)
+        .map((x) => ag.has(x.id) ? { name: x.name, pct: ag.get(x.id)!, from: 'from their agreement' }
+          : x.commission_pct != null ? { name: x.name, pct: Number(x.commission_pct), from: 'set on the vendor' } : { name: x.name, pct: Number(f.commission || 0), from: 'Market default (no agreement)' })
+        .sort((p, q) => p.name.localeCompare(q.name)))
+    })
+  }, [marketId, f.commission])
   useEffect(() => {
     supabase.from('vm_settings').select('*').eq('market_id', marketId).maybeSingle().then(({ data }) =>
       setF({ tax: String(data?.sales_tax_pct ?? 0), commission: String(data?.default_commission_pct ?? 0), note: data?.receipt_note ?? '' }))
@@ -126,9 +137,11 @@ function Settings({ marketId, setMsg, setErr }: P) {
     <form className="card stack" onSubmit={save}>
       <div className="form-grid">
         <label>Sales tax rate (%)<input type="number" min={0} max={20} step="0.001" value={f.tax} onChange={(e) => setF({ ...f, tax: e.target.value })} /></label>
-        <label>Default commission (%)<input type="number" min={0} max={100} step="0.5" value={f.commission} onChange={(e) => setF({ ...f, commission: e.target.value })} /></label>
+        <label>Default commission for new agreements (%)<input type="number" min={0} max={100} step="0.5" value={f.commission} onChange={(e) => setF({ ...f, commission: e.target.value })} /></label>
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Use the combined state and local rate for your address. The default commission applies to vendors whose agreement doesn't set one.</p>
+      <p className="small muted" style={{ margin: 0 }}>Use the combined state and local rate for your address. Each vendor's commission is set on their own rental agreement (Vendor management → Agreements). The default fills in new agreements and covers sales for vendors who have no agreement.</p>
+      {rates.length > 0 && <details><summary className="small">Each vendor's commission today ({rates.length})</summary><table className="small"><tbody>
+        {rates.map((r) => <tr key={r.name}><td>{r.name}</td><td>{r.pct}%</td><td className="muted">{r.from}</td></tr>)}</tbody></table></details>}
       <label>Receipt message<input maxLength={300} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="e.g. Thanks for shopping local! All sales final." /></label>
       <button type="submit">Save settings</button>
     </form>

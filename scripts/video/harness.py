@@ -191,7 +191,7 @@ async def record(name):
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept(getattr(c, 'PROMPT_ANSWER', '')) if d.type == 'prompt' else d.accept()))
         await pg.goto('http://localhost:4173/#' + c.START); await pg.wait_for_timeout(1800)
-        r = Rec(pg, cap, dur, time.monotonic(), log)
+        r = Rec(pg, cap, dur, time.monotonic(), log); r.store = store
         try:
             await c.scene(r)
         except Exception:

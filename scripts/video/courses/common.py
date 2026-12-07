@@ -127,3 +127,46 @@ def owner_rpc():
 
 OWNER_ACCESS = [{'market_id': M, 'name': MARKET['name'], 'city': 'Joplin', 'status': 'approved', 'role': 'owner', 'title': None,
                  'modules': {k: 'manage' for k in ('checkout', 'inventory', 'vendor_mgmt', 'rewards', 'holds')}}]
+
+
+# ---------- agreements and e-signing, as the database does it ----------
+import hashlib
+
+
+def agreement_send(p, s):
+    a = next(x for x in s.rows('vm_agreements') if x['id'] == p['p_agreement_id'])
+    for d in s.rows('vm_agreement_docs'):
+        if d['agreement_id'] == a['id'] and d['status'] in ('sent', 'vendor_signed'): d['status'] = 'void'
+    n = max([d['version'] for d in s.rows('vm_agreement_docs') if d['agreement_id'] == a['id']] or [0]) + 1
+    d = s.add('vm_agreement_docs', agreement_id=a['id'], market_id=a['market_id'], vendor_id=a['vendor_id'], version=n, title=p['p_title'], body=p['p_body'],
+              body_sha256=hashlib.sha256(p['p_body'].encode()).hexdigest(), status='sent', sent_at=NOW(), vendor_signer_name=None, vendor_signed_at=None,
+              owner_signer_name=None, owner_signed_at=None, voided_at=None, void_reason=None, vendor_ip=None, vendor_device=None, owner_ip=None, owner_device=None)
+    return {'id': d['id'], 'version': n, 'vendor_notified': True}
+
+
+def vendor_sign(s, doc_id, name):
+    d = next(x for x in s.rows('vm_agreement_docs') if x['id'] == doc_id)
+    d.update(status='vendor_signed', vendor_signer_name=name, vendor_signed_at=NOW(), vendor_ip='68.103.44.12', vendor_device='Mozilla/5.0 (iPhone) Safari')
+
+
+def countersign(p, s):
+    d = next(x for x in s.rows('vm_agreement_docs') if x['id'] == p['p_doc_id'])
+    d.update(status='signed', owner_signer_name=p['p_name'], owner_signed_at=NOW(), owner_ip='24.217.80.3', owner_device=p.get('p_device', '')[:80])
+    s.add('vm_documents', market_id=d['market_id'], vendor_id=d['vendor_id'], kind='agreement', reference=f"Version {d['version']}, signed today", expires_on=None,
+          notes='Signed electronically in Treasure Route')
+    return None
+
+
+def post_rent(p, s):
+    n = 0
+    for a in s.rows('vm_agreements'):
+        if a['status'] != 'active': continue
+        if any(e['agreement_id'] == a['id'] and e['kind'] == 'rent' and e.get('period') == p['p_period'] for e in s.rows('vm_ledger')): continue
+        s.add('vm_ledger', market_id=a['market_id'], vendor_id=a['vendor_id'], agreement_id=a['id'], entry_on=f"{p['p_period']}-{a['billing_day']:02d}", kind='rent',
+              amount_cents=a['rent_cents'], method=None, period=p['p_period'], memo=f"Rent {p['p_period']}"); n += 1
+    return n
+
+
+def esign_rpc():
+    return {'agreement_send': agreement_send, 'agreement_countersign': countersign, 'vm_post_rent': post_rent,
+            'agreement_sign_vendor': lambda p, s: vendor_sign(s, p['p_doc_id'], p['p_name']), 'agreement_void': lambda p, s: None}

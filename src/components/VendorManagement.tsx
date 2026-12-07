@@ -219,8 +219,11 @@ function Spaces({ marketId, spaces, occupied, activeAg, vName, ok, fail, load }:
 }
 
 function Agreements({ marketId, vendors, spaces, ags, occupied, vName, sLabel, ok, fail, load }: Common & { vendors: VmVendor[]; spaces: Space[]; ags: Agreement[]; occupied: Set<string | null>; sLabel: Map<string, string> }) {
-  const blank = { vendor: '', space: '', start: today(), end: '', rent: '', day: 1, deposit: '', commission: '', late: '', terms: '' }
+  const [defPct, setDefPct] = useState<number | null>(null)
+  useEffect(() => { supabase.from('vm_settings').select('default_commission_pct').eq('market_id', marketId).maybeSingle().then(({ data }) => setDefPct(Number(data?.default_commission_pct ?? 0))) }, [marketId])
+  const blank = { vendor: '', space: '', start: today(), end: '', rent: '', day: 1, deposit: '', commission: defPct != null ? String(defPct) : '', late: '', terms: '' }
   const [f, setF] = useState(blank)
+  useEffect(() => { if (defPct != null) setF((x) => (x.commission === '' ? { ...x, commission: String(defPct) } : x)) }, [defPct])
   const [showEnded, setShowEnded] = useState(false)
   const free = spaces.filter((s) => s.status !== 'inactive' && !occupied.has(s.id))
   async function save(e: FormEvent) {
@@ -261,7 +264,8 @@ function Agreements({ marketId, vendors, spaces, ags, occupied, vName, sLabel, o
           <label>Monthly rent ($)<input type="number" required min={0} step="0.01" value={f.rent} onChange={(e) => setF({ ...f, rent: e.target.value })} /></label>
           <label>Rent due day of month<input type="number" min={1} max={28} value={f.day} onChange={(e) => setF({ ...f, day: Number(e.target.value) })} /></label>
           <label>Deposit ($)<input type="number" min={0} step="0.01" value={f.deposit} onChange={(e) => setF({ ...f, deposit: e.target.value })} /></label>
-          <label>Commission on sales (%)<input type="number" min={0} max={100} step="0.5" value={f.commission} onChange={(e) => setF({ ...f, commission: e.target.value })} /></label>
+          <label>Commission on sales (%)<input type="number" min={0} max={100} step="0.5" required value={f.commission} onChange={(e) => setF({ ...f, commission: e.target.value })} />
+            <span className="small muted">This vendor's rate. Starts at your default{defPct != null ? ` (${defPct}%)` : ''}; change it for this vendor if you agreed on a different rate.</span></label>
           <label>Late fee ($)<input type="number" min={0} step="0.01" value={f.late} onChange={(e) => setF({ ...f, late: e.target.value })} /></label>
         </div>
         <label>Terms (shown to the vendor)<textarea rows={3} maxLength={4000} value={f.terms} onChange={(e) => setF({ ...f, terms: e.target.value })} placeholder="e.g. 30 days' notice to leave; booth must be staffed or stocked; no food sales" /></label>
