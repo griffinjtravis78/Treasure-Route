@@ -29,11 +29,13 @@ import Help from './pages/Help'
 import Bingo from './pages/Bingo'
 import StopsAgreement from './pages/StopsAgreement'
 import { RegisterSetup, RegisterShell } from './pages/RegisterApp'
-import Training, { TrainingPlayer, useMyTrainings } from './pages/Training'
+import { useMyRoles } from './lib/guides'
+import Training, { GuideView, TrainingPlayer, useMyTrainings } from './pages/Training'
 
 export default function App() {
   const { session, profile, unread, route } = useApp()
   const { list: trainings } = useMyTrainings()
+  const roles = useMyRoles()
   const navigate = useNavigate()
   const location = useLocation()
   useEffect(() => { track('page_view', location.pathname) }, [location.pathname])
@@ -62,7 +64,7 @@ export default function App() {
             {session && <NavLink to="/inbox">Inbox{unread > 0 && <span className="badge">{unread}</span>}</NavLink>}
             {session && <NavLink to="/owner/market">My Market</NavLink>}
             {session && <NavLink to="/owner/storefront">My Storefront</NavLink>}
-            {session && (profile?.is_admin || (trainings?.length ?? 0) > 0) && <NavLink to="/training">Training{(trainings ?? []).some((t) => t.required && t.status !== 'completed' && t.status !== 'passed') && <span className="badge">!</span>}</NavLink>}
+            {session && (profile?.is_admin || (trainings?.length ?? 0) > 0 || (roles?.length ?? 0) > 0) && <NavLink to="/learn">Learn{(trainings ?? []).some((t) => t.required && t.status !== 'completed' && t.status !== 'passed') && <span className="badge">!</span>}</NavLink>}
             {profile?.is_admin && <NavLink to="/admin">Admin</NavLink>}
             <NavLink to="/account">{session ? 'Account' : 'Sign in'}</NavLink>
             {session && <button type="button" className="nav-signout" onClick={signOut}>Sign out</button>}
@@ -91,6 +93,8 @@ export default function App() {
           <Route path="/register" element={<RegisterSetup />} />
           <Route path="/training" element={<Training />} />
           <Route path="/training/:id" element={<TrainingPlayer />} />
+          <Route path="/learn" element={<Training />} />
+          <Route path="/learn/guide/:slug" element={<GuideView />} />
           <Route path="/redeem" element={<Redeem />} />
           <Route path="/redeem/:serial" element={<Redeem />} />
           <Route path="/owner/market" element={<MarketDashboard />} />

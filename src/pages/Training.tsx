@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Scorm12API from 'scorm-again/scorm12'
 import Scorm2004API from 'scorm-again/scorm2004'
 import CrossFrameLMS from 'scorm-again/cross-frame-lms'
@@ -9,6 +9,8 @@ import { STATUS_LABEL, SCORM_ORIGIN, isDone, launchUrl } from '../lib/scorm'
 import { useApp } from '../lib/state'
 import { errText, supabase } from '../lib/supabase'
 import { shortDate } from '../lib/util'
+import { guidesFor, useMyRoles, GUIDES } from '../lib/guides'
+import { marked } from 'marked'
 
 export type MyTraining = { id: string; title: string; description: string | null; required: boolean; minutes: number | null; status: string; score: number | null; completed_at: string | null; last_opened_at: string | null }
 
@@ -25,31 +27,68 @@ export function useMyTrainings() {
   return { list, reload }
 }
 
-/** #/training: my courses, and for Market owners, how their team is doing. */
+/** #/training (Learn): Courses — my courses and my team's progress — and Resources — the guides for my roles. */
 export default function Training() {
   const { session } = useApp()
   const { list } = useMyTrainings()
   const { list: access } = useMarketAccess()
-  if (!session) return <p><Link to="/account">Sign in</Link> to see your training.</p>
+  const roles = useMyRoles()
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<'courses' | 'resources'>(params.get('tab') === 'resources' ? 'resources' : 'courses')
+  if (!session) return <p><Link to="/account">Sign in</Link> to see Learn.</p>
   const owned = (access ?? []).filter((a) => a.role === 'owner' && a.modules.training)
   const left = (list ?? []).filter((t) => t.required && !isDone(t.status)).length
+  const guides = guidesFor(roles ?? [])
   return (
     <div className="stack">
-      <h1 style={{ marginBottom: 0 }}>Training</h1>
-      {list === null ? <p className="muted">Loading…</p> : list.length === 0 ? <p className="muted">No trainings for you right now. Treasure Route adds courses here for Market owners, Market teams and Storefront owners.</p> : <>
-        {left > 0 && <Msg kind="warn" text={`${left} required training${left === 1 ? '' : 's'} still to finish.`} />}
-        <div className="stack">{list.map((t) => (
-          <div key={t.id} className="card row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ flex: '1 1 260px' }}>
-              <strong>{t.title}</strong> {t.required && <span className="pill coral">Required</span>}
-              {t.description && <p className="small" style={{ margin: '.2rem 0' }}>{t.description}</p>}
-              <div className="small muted">{t.minutes ? `About ${t.minutes} minutes · ` : ''}{STATUS_LABEL[t.status] ?? t.status}
-                {t.completed_at ? ` on ${shortDate(t.completed_at)}` : ''}{t.score != null ? ` · score ${t.score}` : ''}</div>
-            </div>
-            <Link className={`btn ${isDone(t.status) ? 'secondary' : ''}`} to={`/training/${t.id}`}>{isDone(t.status) ? 'Review' : t.status === 'not attempted' ? 'Start' : 'Continue'}</Link>
-          </div>))}</div>
+      <h1 style={{ marginBottom: 0 }}>Learn</h1>
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'courses'} className={tab === 'courses' ? 'on' : ''} onClick={() => setTab('courses')}>Courses{left > 0 ? ` (${left} required)` : ''}</button>
+        <button role="tab" aria-selected={tab === 'resources'} className={tab === 'resources' ? 'on' : ''} onClick={() => setTab('resources')}>Resources</button>
+      </div>
+      {tab === 'resources' ? (
+        roles === null ? <p className="muted">Loading…</p> : guides.length === 0 ? <p className="muted">Guides appear here for Market owners, Market teams and Storefront owners.</p> : (
+          <div className="stack">{(['Quick start', 'User guide'] as const).map((k) => (
+            <div key={k} className="stack" style={{ gap: '.5rem' }}>
+              <h2 style={{ margin: '.5rem 0 0', fontSize: '1.15rem' }}>{k === 'Quick start' ? 'Quick start guides' : 'User guides'}</h2>
+              {guides.filter((g) => g.kind === k).map((g) => (
+                <Link key={g.slug} to={`/learn/guide/${g.slug}`} className="card" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
+                  <strong>{g.title}</strong><div className="small muted">{g.blurb}</div></Link>))}
+            </div>))}</div>)
+      ) : <>
+        {list === null ? <p className="muted">Loading…</p> : list.length === 0 ? <p className="muted">No courses for you right now. Treasure Route adds courses here for Market owners, Market teams and Storefront owners. See <button type="button" className="link" onClick={() => setTab('resources')}>Resources</button> for the guides.</p> : <>
+          {left > 0 && <Msg kind="warn" text={`${left} required training${left === 1 ? '' : 's'} still to finish.`} />}
+          <div className="stack">{list.map((t) => (
+            <div key={t.id} className="card row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ flex: '1 1 260px' }}>
+                <strong>{t.title}</strong> {t.required && <span className="pill coral">Required</span>}
+                {t.description && <p className="small" style={{ margin: '.2rem 0' }}>{t.description}</p>}
+                <div className="small muted">{t.minutes ? `About ${t.minutes} minutes · ` : ''}{STATUS_LABEL[t.status] ?? t.status}
+                  {t.completed_at ? ` on ${shortDate(t.completed_at)}` : ''}{t.score != null ? ` · score ${t.score}` : ''}</div>
+              </div>
+              <Link className={`btn ${isDone(t.status) ? 'secondary' : ''}`} to={`/training/${t.id}`}>{isDone(t.status) ? 'Review' : t.status === 'not attempted' ? 'Start' : 'Continue'}</Link>
+            </div>))}</div>
+        </>}
+        {owned.map((a) => <TeamProgress key={a.market_id} marketId={a.market_id} name={a.name} />)}
       </>}
-      {owned.map((a) => <TeamProgress key={a.market_id} marketId={a.market_id} name={a.name} />)}
+    </div>
+  )
+}
+
+/** #/learn/guide/:slug — one guide, shown to the roles it is for. */
+export function GuideView() {
+  const { slug } = useParams()
+  const roles = useMyRoles()
+  const g = GUIDES.find((x) => x.slug === slug)
+  if (roles === null) return <p className="muted">Loading…</p>
+  if (!g || !guidesFor(roles).some((x) => x.slug === g.slug)) return <div className="stack"><p>This guide isn't available to you.</p><Link to="/learn">Back to Learn</Link></div>
+  return (
+    <div className="stack">
+      <div className="row no-print" style={{ justifyContent: 'space-between' }}>
+        <Link to="/learn?tab=resources">← Resources</Link>
+        <button className="secondary" onClick={() => window.print()} title="Choose Save as PDF in the print dialog">Print / PDF</button>
+      </div>
+      <article className="card guide" dangerouslySetInnerHTML={{ __html: marked.parse(g.body, { async: false }) as string }} />
     </div>
   )
 }
@@ -135,13 +174,13 @@ export function TrainingPlayer() {
   }, [t, save, session, profile])
 
   if (!session) return <p><Link to="/account">Sign in</Link> to take this training.</p>
-  if (err && !t) return <div className="stack"><Msg kind="error" text={err} /><Link to="/training">Back to Training</Link></div>
+  if (err && !t) return <div className="stack"><Msg kind="error" text={err} /><Link to="/learn">Back to Learn</Link></div>
   if (!t) return <p className="muted">Opening the course…</p>
   return (
     <div className="stack">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
         <h1 style={{ margin: 0, fontSize: '1.4rem' }}>{t.title}{t.preview && <span className="pill muted">Admin preview</span>}</h1>
-        <div className="row small"><span className="muted" aria-live="polite">{saved}</span><Link to="/training" onClick={() => { void save() }}>Done for now</Link></div>
+        <div className="row small"><span className="muted" aria-live="polite">{saved}</span><Link to="/learn" onClick={() => { void save() }}>Done for now</Link></div>
       </div>
       <Msg kind="error" text={err} />
       <iframe title={t.title} src={launchUrl(t.id, t.launch_path)} allow="fullscreen; autoplay"

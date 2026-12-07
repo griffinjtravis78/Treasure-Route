@@ -8,7 +8,7 @@ import Checkout from './Checkout'
 import Redeem from './Redeem'
 import GiftBalance from './GiftBalance'
 import PrintTags from './PrintTags'
-import Training, { TrainingPlayer, useMyTrainings } from './Training'
+import Training, { GuideView, TrainingPlayer, useMyTrainings } from './Training'
 
 type Clerk = { id: string; name: string; title: string | null; locked: boolean; clocked_in: boolean }
 type Status = { id: string; label: string; market_id: string; market_name: string; idle_minutes: number; clock_on: boolean
@@ -192,7 +192,7 @@ function Unlocked({ st, reload }: { st: Status; reload: () => Promise<void> }) {
       <NavLink to="/owner/market">Today</NavLink>
       <NavLink to="/checkout">Checkout</NavLink>
       <NavLink to="/redeem">Coupons</NavLink>
-      {(trainings?.length ?? 0) > 0 && <NavLink to="/training">Training</NavLink>}
+      <NavLink to="/learn">Learn{(trainings ?? []).some((t) => t.required && t.status !== 'completed' && t.status !== 'passed') ? ' !' : ''}</NavLink>
       <span className="pill" title={who.title ?? undefined}>{who.name}</span>
       <button type="button" className="nav-signout" onClick={lock}>Lock</button></>}>
       <Routes>
@@ -204,6 +204,8 @@ function Unlocked({ st, reload }: { st: Status; reload: () => Promise<void> }) {
         <Route path="/print/tags" element={<PrintTags />} />
         <Route path="/training" element={<Training />} />
         <Route path="/training/:id" element={<TrainingPlayer />} />
+          <Route path="/learn" element={<Training />} />
+          <Route path="/learn/guide/:slug" element={<GuideView />} />
         <Route path="*" element={<Navigate to="/owner/market" replace />} />
       </Routes>
       <p className="small muted no-print" style={{ textAlign: 'center', marginTop: '2rem' }}>Locks after {st.idle_minutes} idle minute{st.idle_minutes === 1 ? '' : 's'}. <Link to="/owner/market" onClick={lock}>Lock now</Link></p>
