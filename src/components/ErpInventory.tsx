@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { errText, supabase } from '../lib/supabase'
 import { money, shortDate } from '../lib/util'
 import { Msg } from './ui'
+import { useLivePoll } from '../lib/livePoll'
 
 export type Item = { id: string; market_id: string; vendor_id: string; sku: string; title: string; description: string | null; category: string | null
   price_cents: number; quantity: number; consignment: boolean; taxable: boolean; status: 'available' | 'on_hold' | 'sold' | 'removed'; created_at: string; sold_at: string | null }
@@ -53,13 +54,8 @@ export default function ErpInventory({ marketId, vendorId, vendorCode }: { marke
     setItems(next); setChecked(new Date())
   }, [marketId, who, status])
   useEffect(() => { void load() }, [load])
-  // Keep the list live: refresh every 15 seconds while the page is open, and as soon as the window comes back into view.
-  useEffect(() => {
-    const tick = () => { if (document.visibilityState === 'visible') void load(true) }
-    const t = window.setInterval(tick, 15000)
-    window.addEventListener('focus', tick); document.addEventListener('visibilitychange', tick)
-    return () => { window.clearInterval(t); window.removeEventListener('focus', tick); document.removeEventListener('visibilitychange', tick) }
-  }, [load])
+  // Keep the list live while someone is using it; pauses when the tab is hidden or idle for 20 minutes.
+  useLivePoll(() => { void load(true) }, 15000)
 
   const code = useMemo(() => new Map(vendors.map((v) => [v.id, `${v.vendor_code ?? ''} ${v.name}`.trim()])), [vendors])
   const shown = items.filter((i) => !q || `${i.sku} ${i.title} ${i.category ?? ''}`.toLowerCase().includes(q.toLowerCase()))
@@ -123,7 +119,7 @@ export default function ErpInventory({ marketId, vendorId, vendorCode }: { marke
         <button className="ghost" onClick={() => load()} title="Refresh now">↻ Refresh</button>
         <button className="secondary" disabled={!picked.size} onClick={printTags}>Print {picked.size || ''} tag{picked.size === 1 ? '' : 's'}</button>
       </div>
-      {checked && <p className="small muted" style={{ margin: 0 }}>Updates on its own every 15 seconds · last checked {checked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</p>}
+      {checked && <p className="small muted" style={{ margin: 0 }}>Updates on its own every 15 seconds while you're using it · last checked {checked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</p>}
       {shown.length === 0 ? <p className="muted">No items here.</p> : <div className="table-wrap"><table>
         <thead><tr><th><input type="checkbox" aria-label="Select all" checked={picked.size === shown.length} onChange={(e) => setPicked(e.target.checked ? new Set(shown.map((i) => i.id)) : new Set())} /></th>
           <th>Tag</th><th>Item</th>{!isVendor && <th>Vendor</th>}<th>Price</th><th>Qty</th><th>{status === 'sold' ? 'Sold' : 'Added'}</th><th></th></tr></thead>

@@ -3,6 +3,7 @@ import { errText, supabase } from '../lib/supabase'
 import { money, shortDate } from '../lib/util'
 import type { Pending } from './VendorManagement'
 import { Msg } from './ui'
+import { useLivePoll } from '../lib/livePoll'
 
 type Sold = { sold_at: string; sale_number: string; sku: string | null; description: string | null; qty: number; line_cents: number; settled: boolean }
 const dollars = (c: number) => money(c / 100)
@@ -18,12 +19,7 @@ export default function VendorSales({ marketId, marketName }: { marketId: string
     setRows((s.data ?? []) as Sold[]); setPend(((p.data ?? []) as Pending[])[0] ?? null)
   }, [marketId])
   useEffect(() => { void load() }, [load])
-  useEffect(() => {
-    const tick = () => { if (document.visibilityState === 'visible') void load() }
-    const t = window.setInterval(tick, 30000)
-    window.addEventListener('focus', tick)
-    return () => { window.clearInterval(t); window.removeEventListener('focus', tick) }
-  }, [load])
+  useLivePoll(() => { void load() }, 30000)
   if (!rows) return null
   const today = new Date().toDateString()
   const todays = rows.filter((r) => new Date(r.sold_at).toDateString() === today)

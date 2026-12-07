@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLivePoll } from '../lib/livePoll'
 import { Link, useParams } from 'react-router-dom'
 import { Msg } from '../components/ui'
 import ShareWin from '../components/ShareWin'
@@ -39,7 +40,8 @@ export default function Bingo() {
     setSkew(new Date(s.now).getTime() - Date.now()); setSt(s)
   }, [id])
 
-  useEffect(() => { void load(); const t = setInterval(load, 15000); return () => clearInterval(t) }, [load, session])
+  useEffect(() => { void load() }, [load, session])
+  useLivePoll(() => { void load() }, 15000)
   useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t) }, [])
 
   async function join() {

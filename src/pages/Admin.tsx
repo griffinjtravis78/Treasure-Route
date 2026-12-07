@@ -4,6 +4,7 @@ import HelpDeskAdmin from '../components/HelpDeskAdmin'
 import BillingAdmin from '../components/BillingAdmin'
 import InvoicesAdmin from '../components/InvoicesAdmin'
 import TrainingAdmin from '../components/TrainingAdmin'
+import UsageAdmin from '../components/UsageAdmin'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Msg } from '../components/ui'
@@ -27,7 +28,7 @@ export default function Admin() {
   const [tab, setTab] = useState('reports')
   if (!profile) return <p><Link to="/account">Sign in</Link> as an admin.</p>
   if (!profile.is_admin) return <p>Admins only.</p>
-  const TABS = [['reports', 'Reports'], ['access', 'Provisioning'], ['training', 'Training'], ['games', 'Games & overrides'], ['prizes', 'Prize bank'], ['ads', 'Featured ads'], ['invoices', 'Invoices'], ['billing', 'Billing & codes'], ['help', 'Help desk'], ['messages', 'Bulk messages'], ['markets', 'Markets'], ['stops', 'Stops Along the Way'], ['reviews', 'Moderation'], ['team', 'Admin team'], ['log', 'Activity log']]
+  const TABS = [['reports', 'Reports'], ['access', 'Provisioning'], ['training', 'Training'], ['games', 'Games & overrides'], ['prizes', 'Prize bank'], ['ads', 'Featured ads'], ['invoices', 'Invoices'], ['billing', 'Billing & codes'], ['help', 'Help desk'], ['messages', 'Bulk messages'], ['markets', 'Markets'], ['stops', 'Stops Along the Way'], ['reviews', 'Moderation'], ['team', 'Admin team'], ['usage', 'Usage & costs'], ['log', 'Activity log']]
   return (
     <div className="stack">
       <h1>Company admin</h1>
@@ -46,6 +47,7 @@ export default function Admin() {
       {tab === 'markets' && <MarketsAdmin />}
       {tab === 'stops' && <StopsAdmin />}
       {tab === 'reviews' && <ReviewsAdmin />}
+      {tab === 'usage' && <UsageAdmin />}
       {tab === 'log' && <LogAdmin />}
     </div>
   )
