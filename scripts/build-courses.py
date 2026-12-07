@@ -12,6 +12,8 @@ ENGINE = ROOT / 'engine'
 COURSES = {
     'market-owner-intro': ('TR_MARKET_OWNER_INTRO', 'introduction-to-treasure-route-market-owners-scorm12.zip'),
     'growth-partnership': ('TR_GROWTH_PARTNERSHIP_M1', 'market-vendor-growth-partnership-m1-scorm12.zip'),
+    'floor-mapping-2a': ('TR_FLOOR_MAPPING_2A', 'floor-mapping-booth-tiers-dead-zones-m2a-scorm12.zip'),
+    'pos-splits-kpis-3a': ('TR_POS_SPLITS_KPIS_3A', 'pos-checkouts-splits-owner-kpis-m3a-scorm12.zip'),
 }
 
 INDEX = """<!DOCTYPE html>
