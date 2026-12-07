@@ -19,6 +19,7 @@ import GateRegister from '../components/GateRegister'
 import Intake from '../components/Intake'
 import PricingGuide from '../components/PricingGuide'
 import Facilities from '../components/Facilities'
+import DataImport from '../components/DataImport'
 import FloorPlanner from '../components/FloorPlanner'
 import { atLeast, useMarketAccess, type MarketAccess } from '../lib/features'
 import Workspaces, { type Space, type Todo } from '../components/Workspaces'
@@ -89,6 +90,7 @@ function StaffMarket({ a }: { a: MarketAccess }) {
     ...(lv('inventory') ? [['erp_inventory', 'Inventory & tags'] as [string, string]] : []),
     ...(lv('intake') ? [['erp_intake', 'Estate intake'] as [string, string]] : []),
     ...(lv('pricing') ? [['erp_pricing', 'Pricing guide'] as [string, string]] : []),
+    ...(lv('inventory', 'edit') || lv('vendor_mgmt', 'edit') || lv('floor_plan', 'edit') ? [['import', 'Import data'] as [string, string]] : []),
     ...(lv('holds') ? [['erp_holds', 'Holds & layaway'] as [string, string]] : []),
     ...(lv('checkout', 'edit') ? [['erp_sales', lv('checkout', 'manage') ? 'Sales' : 'My sales'] as [string, string]] : []),
     ...(lv('checkout', 'manage') ? [['erp_settle', 'Vendor settlements'], ['erp_settings', 'Checkout settings']] as [string, string][] : []),
@@ -132,6 +134,8 @@ function StaffMarket({ a }: { a: MarketAccess }) {
       {tab.startsWith('vm_') && <VendorManagement marketId={a.market_id} marketName={a.name} tab={tab} booths={booths} />}
       {tab === 'floor' && <FloorPlanner marketId={a.market_id} />}
       {tab === 'audits' && <AuditsMarkdowns marketId={a.market_id} level={a.modules.audits ?? 'none'} />}
+      {tab === 'import' && <DataImport marketId={a.market_id} marketName={a.name} allowed={{ vendors: lv('vendor_mgmt', 'edit') || lv('inventory', 'manage'), spaces: lv('vendor_mgmt', 'edit') || lv('floor_plan', 'edit'),
+        items: lv('inventory', 'edit'), balances: lv('vendor_mgmt', 'manage') }} />}
       {tab.startsWith('fac_') && <Facilities marketId={a.market_id} level={a.modules.facilities ?? 'none'} tab={tab} />}
       {tab === 'erp_pricing' && <PricingGuide marketId={a.market_id} canManage={lv('pricing', 'manage')} />}
       {tab === 'erp_intake' && <Intake marketId={a.market_id} marketName={a.name} level={a.modules.intake ?? 'none'} />}
@@ -245,7 +249,8 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
     { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad'],
       ...(features.has('rewards') ? [['rw_cards', 'Gift cards'], ['rw_members', 'Rewards']] as [string, string][] : [])] },
     { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices']] },
-    { key: 'setup', label: 'Market setup', icon: '⚙️', tabs: [['profile', 'Profile'], ['hours', 'Hours'], ['team', 'Team & modules'], ['settings', 'Settings'], ['help', 'Help']] },
+    { key: 'setup', label: 'Market setup', icon: '⚙️', tabs: [['profile', 'Profile'], ['hours', 'Hours'], ['team', 'Team & modules'], ['settings', 'Settings'],
+      ...(features.has('vendor_mgmt') || features.has('inventory') || features.has('floor_plan') ? [['import', 'Import data'] as [string, string]] : []), ['help', 'Help']] },
   ]
   // Provisioned modules. The database enforces the same switch, so hiding the tab is only the visible half.
   if (features.has('inventory') || features.has('checkout') || features.has('holds') || features.has('intake') || features.has('pricing')) SPACES.splice(2, 0, { key: 'erp', label: 'Sales & Inventory', icon: '🧾',
@@ -398,6 +403,8 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
       {tab === 'erp_inventory' && features.has('inventory') && <ErpInventory marketId={m.id} />}
       {['erp_sales', 'erp_settle', 'erp_settings'].includes(tab) && features.has('checkout') && <ErpSales marketId={m.id} marketName={m.name} tab={tab} />}
       {tab === 'audits' && features.has('audits') && <AuditsMarkdowns marketId={m.id} level="manage" />}
+      {tab === 'import' && <DataImport marketId={m.id} marketName={m.name} allowed={{ vendors: features.has('vendor_mgmt') || features.has('inventory'), spaces: features.has('vendor_mgmt') || features.has('floor_plan'),
+        items: features.has('inventory'), balances: features.has('vendor_mgmt') }} />}
       {tab.startsWith('fac_') && features.has('facilities') && <Facilities marketId={m.id} level="manage" tab={tab} />}
       {tab === 'erp_pricing' && features.has('pricing') && <PricingGuide marketId={m.id} canManage />}
       {tab === 'erp_intake' && features.has('intake') && <Intake marketId={m.id} marketName={m.name} level="manage" />}
