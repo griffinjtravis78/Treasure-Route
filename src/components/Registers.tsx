@@ -20,7 +20,7 @@ export default function Registers({ marketId }: { marketId: string }) {
   const [err, setErr] = useState<string | null>(null)
   const load = useCallback(async () => {
     const [r, t] = await Promise.all([
-      supabase.from('vm_registers').select('id, label, user_id, idle_minutes, acting_staff_id, acting_until, paired_at, last_seen_at, pair_expires_at').eq('market_id', marketId).order('created_at'),
+      supabase.from('vm_registers').select('id, label, user_id, idle_minutes, acting_staff_id, acting_until, paired_at, last_seen_at, pair_expires_at').eq('market_id', marketId).eq('is_demo', false).order('created_at'),
       supabase.from('market_staff').select('id, name, email').eq('market_id', marketId),
     ])
     setList((r.data ?? []) as Register[])

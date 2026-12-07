@@ -1,3 +1,4 @@
+import { startDemoRegister } from './RegisterApp'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Msg } from '../components/ui'
@@ -120,6 +121,8 @@ export default function Account() {
           <p className="small muted">For trying the prototype. Each shows a different side of the app.</p>
           <div className="stack">
             {DEMO.map(([label, em]) => <button key={em} className="secondary" onClick={() => signIn(undefined, em)}>Sign in as {label}</button>)}
+            <button className="secondary" onClick={async () => { setErr(null); const e = await startDemoRegister(); if (e) setErr(e) }}>Sign in as Market clerk</button>
+            <p className="small muted" style={{ margin: 0 }}>The clerk demo opens the Route 66 Relics register the way a clerk sees it: checkout, coupons and the gate, with no owner tools.</p>
           </div>
         </aside>
       </div>

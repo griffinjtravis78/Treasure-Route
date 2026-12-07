@@ -10,8 +10,8 @@ import GiftBalance from './GiftBalance'
 import PrintTags from './PrintTags'
 import Training, { GuideView, TrainingPlayer, useMyTrainings } from './Training'
 
-type Clerk = { id: string; name: string; title: string | null; locked: boolean; clocked_in: boolean }
-type Status = { id: string; label: string; market_id: string; market_name: string; idle_minutes: number; clock_on: boolean
+type Clerk = { id: string; name: string; title: string | null; locked: boolean; clocked_in: boolean; demo?: boolean }
+type Status = { id: string; label: string; market_id: string; market_name: string; idle_minutes: number; clock_on: boolean; demo?: boolean
   acting: { staff_id: string; name: string; title: string | null; until: string } | null; clerks: Clerk[] }
 
 const timeNow = (d = new Date()) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -52,6 +52,26 @@ export function RegisterSetup() {
   )
 }
 
+/** Account page demo button: turns this browser into the Route 66 Relics demo register, unlocked as a demo clerk. */
+export async function startDemoRegister(): Promise<string | null> {
+  await supabase.auth.signOut()
+  const { error } = await supabase.auth.signInAnonymously()
+  if (error) return /anonymous/i.test(error.message) ? 'The demo register needs anonymous sign-ins switched on in Supabase (Authentication → Sign In / Providers).' : errText(error)
+  const { error: e2 } = await supabase.rpc('register_demo_start')
+  if (e2) { await supabase.auth.signOut(); return errText(e2) }
+  window.location.hash = '#/owner/market'
+  return null
+}
+
+async function endDemo() {
+  await supabase.rpc('register_demo_end'); await supabase.auth.signOut(); window.location.hash = '#/account'
+}
+
+function DemoBanner() {
+  return <div className="no-print" style={{ background: 'var(--gold)', color: 'var(--ink)', padding: '.4rem 1rem', textAlign: 'center', fontSize: '.92rem' }}>
+    Demo register at Route 66 Relics: try anything; it's sample data. <button type="button" className="link" onClick={endDemo}>End the demo</button></div>
+}
+
 /** The whole app on a register device: pairing, the clerk lock screen, and the clerk's screens once unlocked. */
 export function RegisterShell() {
   const [st, setSt] = useState<Status | null | undefined>(undefined)
@@ -62,8 +82,8 @@ export function RegisterShell() {
   useEffect(() => { void load() }, [load])
   if (st === undefined) return <Frame><p className="muted">Loading the register…</p></Frame>
   if (st === null) return <Frame><Pair onDone={load} /></Frame>
-  if (!st.acting) return <Frame title={`${st.market_name} · ${st.label}`}><LockScreen st={st} reload={load} /></Frame>
-  return <Unlocked st={st} reload={load} />
+  if (!st.acting) return <>{st.demo && <DemoBanner />}<Frame title={`${st.market_name} · ${st.label}`}><LockScreen st={st} reload={load} /></Frame></>
+  return <>{st.demo && <DemoBanner />}<Unlocked st={st} reload={load} /></>
 }
 
 function Frame({ title, children, right }: { title?: string; children: ReactNode; right?: ReactNode }) {
@@ -122,7 +142,15 @@ function LockScreen({ st, reload }: { st: Status; reload: () => Promise<void> })
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30_000); return () => clearInterval(t) }, [])
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 8000); return () => clearTimeout(t) }, [msg])
-  function choose(c: Clerk | null) { setPick(c); setPin(''); setErr(null); setBrk(0) }
+  function choose(c: Clerk | null) { setPick(c); setPin(''); setErr(null); setBrk(0); if (c?.demo) void demoUnlock(c) }
+  async function demoUnlock(c: Clerk) {
+    setBusy(true)
+    const { data, error } = await supabase.rpc('register_demo_unlock', { p_staff_id: c.id })
+    setBusy(false)
+    const r = data as { ok: boolean; error?: string } | null
+    if (error || !r?.ok) { setErr(error ? errText(error) : r?.error ?? 'Could not sign in'); return }
+    window.location.hash = '#/owner/market'; await reload()
+  }
   async function unlock() {
     if (!pick) return
     setBusy(true); setErr(null)
@@ -153,10 +181,10 @@ function LockScreen({ st, reload }: { st: Status; reload: () => Promise<void> })
         st.clerks.length === 0 ? <p className="muted">No one has a register PIN yet. The owner sets PINs under Market setup → Team &amp; modules.</p> : (
           <div className="tap-grid">{st.clerks.map((c) => (
             <button key={c.id} type="button" className="tap" onClick={() => choose(c)} disabled={c.locked}>
-              <strong>{c.name}</strong>{c.title && <span className="small">{c.title}</span>}
+              <strong>{c.name}</strong>{c.title && <span className="small">{c.title}</span>}{c.demo && <span className="small">Demo: no PIN needed</span>}
               {c.locked ? <span className="small">Locked for now</span> : c.clocked_in && st.clock_on && <em>On the clock</em>}
             </button>))}</div>)
-      ) : (
+      ) : pick.demo ? <><p className="muted">Signing in…</p><Msg text={err} kind="error" /></> : (
         <div className="card stack" style={{ maxWidth: 380, margin: '0 auto', width: '100%' }}>
           <PinPad value={pin} onChange={setPin} />
           <Msg text={err} kind="error" />
