@@ -15,6 +15,7 @@ COURSES = {
     'floor-mapping-2a': ('TR_FLOOR_MAPPING_2A', 'floor-mapping-booth-tiers-dead-zones-m2a-scorm12.zip'),
     'pos-splits-kpis-3a': ('TR_POS_SPLITS_KPIS_3A', 'pos-checkouts-splits-owner-kpis-m3a-scorm12.zip'),
     'storefront-inventory': ('TR_STOREFRONT_INVENTORY', 'adding-items-to-inventory-storefront-scorm12.zip'),
+    'registers-pins': ('TR_REGISTERS_PINS', 'registers-pairing-and-pins-scorm12.zip'),
 }
 
 INDEX = """<!DOCTYPE html>
