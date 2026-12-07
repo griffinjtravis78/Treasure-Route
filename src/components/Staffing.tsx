@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { errText, supabase } from '../lib/supabase'
 import { atLeast, type Level } from '../lib/features'
 import { csv } from './OwnerTools'
+import { xlsx, printReport, type Fmt } from '../lib/exportFiles'
+
+const round2 = (n: number) => Math.round(n * 100) / 100
 import { Msg } from './ui'
 
 type Person = { id: string; name: string; title: string | null }
@@ -202,9 +205,31 @@ function Sheets({ marketId, marketName, level, week, days, people, punches, ok, 
     const { data, error } = await supabase.rpc('punches_approve', { p_market_id: marketId, p_from: ymd(week), p_to: ymd(days[6]), p_approve: yes })
     if (error) fail(error); else { ok(`${data} punch${data === 1 ? '' : 'es'} ${yes ? 'approved' : 'unlocked'}.`); await load() }
   }
-  function exportCsv() {
-    csv(`${marketName} time ${ymd(week)}.csv`, [['Person', 'Date', 'Clock in', 'Clock out', 'Break minutes', 'Hours', 'Approved', 'Edited reason'],
-      ...done.map((p) => [name(p.staff_id), ymd(new Date(p.clock_in)), hm(p.clock_in), p.clock_out ? hm(p.clock_out) : '', String(p.break_minutes), h2(hoursOf(p)), p.approved_at ? 'yes' : 'no', p.edit_reason ?? ''])])
+  const fileBase = `${marketName} time ${ymd(week)}`
+  const detailHead = ['Person', 'Date', 'Clock in', 'Clock out', 'Break minutes', 'Hours', 'Approved', 'Edited reason']
+  const sorted = [...done].sort((a, b) => name(a.staff_id).localeCompare(name(b.staff_id)) || a.clock_in.localeCompare(b.clock_in))
+  const detail = (num: boolean) => sorted.map((p) => [name(p.staff_id), ymd(new Date(p.clock_in)), hm(p.clock_in), p.clock_out ? hm(p.clock_out) : '',
+    num ? p.break_minutes : String(p.break_minutes), num ? round2(hoursOf(p)) : h2(hoursOf(p)), p.approved_at ? 'yes' : 'no', p.edit_reason ?? ''])
+  const summary = () => {
+    const list = rows.filter((r) => r.total > 0)
+    const sum = (f: (r: typeof rows[number]) => number) => round2(list.reduce((t, r) => t + f(r), 0))
+    return [['Person', ...days.map(dayLabel), 'Total hours', 'Regular', 'Over 40'],
+      ...list.map((r) => [r.p.name, ...r.byDay.map((h) => (h ? round2(h) : null)), round2(r.total), round2(r.total - r.ot), round2(r.ot)]),
+      ['Total', ...days.map((_, i) => sum((r) => r.byDay[i]) || null), sum((r) => r.total), sum((r) => r.total - r.ot), sum((r) => r.ot)]]
+  }
+  const sumFmt: Fmt[] = ['text', ...days.map(() => 'hours' as Fmt), 'hours', 'hours', 'hours']
+  const detailFmt: Fmt[] = ['text', 'date', 'text', 'text', 'int', 'hours', 'text', 'text']
+  const weekText = `Week of ${dayLabel(week)} – ${dayLabel(days[6])}, ${days[6].getFullYear()}`
+  const pendingNote = pending ? `${pending} punch${pending === 1 ? ' is' : 'es are'} not approved yet.` : 'All punches approved.'
+  function exportCsv() { csv(`${fileBase}.csv`, [detailHead, ...detail(false)]) }
+  function exportXlsx() {
+    xlsx(`${fileBase}.xlsx`, [{ name: 'Summary', rows: summary(), fmt: sumFmt, totalsRow: true }, { name: 'Punches', rows: [detailHead, ...detail(true)], fmt: detailFmt }])
+  }
+  function exportPdf() {
+    printReport({ title: `${marketName}: timesheet`, subtitle: `${weekText}. ${pendingNote}`, landscape: true,
+      tables: [{ heading: 'Hours by day', rows: summary(), fmt: sumFmt, totalsRow: true }, { heading: 'Punches', rows: [detailHead, ...detail(true)], fmt: detailFmt }],
+      footer: 'Weeks run Monday to Sunday. "Over 40" flags weekly overtime hours; your payroll service applies the rules for your state.',
+      signatures: ['Manager signature and date', 'Payroll entered by and date'] })
   }
   return (
     <div className="stack">
@@ -219,7 +244,9 @@ function Sheets({ marketId, marketName, level, week, days, people, punches, ok, 
       {canManage && <div className="row">
         <button onClick={() => approve(true)} disabled={!pending}>Approve week{pending ? ` (${pending})` : ''}</button>
         <button className="secondary" onClick={() => approve(false)}>Unlock week</button>
-        <button className="secondary" onClick={exportCsv} disabled={!done.length}>Export hours (CSV)</button></div>}
+        <button className="secondary" onClick={exportXlsx} disabled={!done.length}>Excel</button>
+        <button className="secondary" onClick={exportPdf} disabled={!done.length} title="Opens the print dialog: choose Save as PDF">Print / PDF</button>
+        <button className="secondary" onClick={exportCsv} disabled={!done.length}>CSV</button></div>}
     </div>
   )
 }

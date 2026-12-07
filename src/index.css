@@ -212,3 +212,4 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 .tap strong { font-size: 1.25rem; color: var(--teal-dark); }
 .tap em { font-style: normal; font-weight: 700; color: #fff; background: var(--teal); border-radius: 999px; padding: 0 .55rem; }
 .tap.on { border-color: var(--teal); background: var(--teal-soft); }
+th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; }

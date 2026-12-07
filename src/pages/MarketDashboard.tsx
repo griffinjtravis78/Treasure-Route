@@ -20,6 +20,7 @@ import Intake from '../components/Intake'
 import PricingGuide from '../components/PricingGuide'
 import Facilities from '../components/Facilities'
 import DataImport from '../components/DataImport'
+import AccountingExport from '../components/AccountingExport'
 import FloorPlanner from '../components/FloorPlanner'
 import { atLeast, useMarketAccess, type MarketAccess } from '../lib/features'
 import Workspaces, { type Space, type Todo } from '../components/Workspaces'
@@ -106,6 +107,7 @@ function StaffMarket({ a }: { a: MarketAccess }) {
   if (lv('rewards')) SPACES.push({ key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['rw_cards', 'Gift cards'], ['rw_members', 'Rewards']] })
   if (lv('facilities')) SPACES.push({ key: 'facilities', label: 'Facilities', icon: '🛠️', tabs: [['fac_wo', 'Work orders'], ['fac_util', 'Utilities'], ['fac_comp', 'Inspections & permits']] })
   if (lv('staffing')) SPACES.push({ key: 'staff', label: 'Staff', icon: '🗓️', tabs: [['st_schedule', 'Schedule'], ['st_time', 'Time clock'], ['st_sheets', 'Timesheets']] })
+  if (lv('checkout', 'manage') || lv('vendor_mgmt', 'manage')) SPACES.push({ key: 'money', label: 'Books', icon: '📒', tabs: [['books', 'Accounting export']] })
   const levelWord = (k: string) => ({ view: 'View', edit: 'Edit', manage: 'Manage' } as Record<string, string>)[a.modules[k] ?? ''] ?? ''
   const LABEL: Record<string, string> = { redeem: 'Coupons & prizes', games: 'Booth Bingo', checkout: 'Checkout', inventory: 'Inventory & tags', holds: 'Holds & layaway', audits: 'Audits & markdowns', staffing: 'Schedule & time clock', rewards: 'Gift cards & loyalty', gate: 'Gate & snack bar', intake: 'Estate intake', pricing: 'Pricing guide', facilities: 'Facilities', vendor_mgmt: 'Vendor management', floor_plan: 'Floor plan' }
 
@@ -130,6 +132,7 @@ function StaffMarket({ a }: { a: MarketAccess }) {
       )}
       {tab === 'erp_inventory' && <ErpInventory marketId={a.market_id} />}
       {['erp_sales', 'erp_settle', 'erp_settings'].includes(tab) && <ErpSales marketId={a.market_id} marketName={a.name} tab={tab} />}
+      {tab === 'books' && (lv('checkout', 'manage') || lv('vendor_mgmt', 'manage')) && <AccountingExport marketId={a.market_id} marketName={a.name} />}
       {tab === 'erp_holds' && <Holds marketId={a.market_id} marketName={a.name} level={a.modules.holds ?? 'none'} checkoutLevel={a.modules.checkout} />}
       {tab.startsWith('vm_') && <VendorManagement marketId={a.market_id} marketName={a.name} tab={tab} booths={booths} />}
       {tab === 'floor' && <FloorPlanner marketId={a.market_id} />}
@@ -248,7 +251,8 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
       ...(features.has('audits') ? [['audits', 'Audits & markdowns'] as [string, string]] : [])] },
     { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad'],
       ...(features.has('rewards') ? [['rw_cards', 'Gift cards'], ['rw_members', 'Rewards']] as [string, string][] : [])] },
-    { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices']] },
+    { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices'],
+      ...(['checkout', 'vendor_mgmt', 'gate', 'rewards', 'holds', 'intake'].some((k) => features.has(k)) ? [['books', 'Accounting export'] as [string, string]] : [])] },
     { key: 'setup', label: 'Market setup', icon: '⚙️', tabs: [['profile', 'Profile'], ['hours', 'Hours'], ['team', 'Team & modules'], ['settings', 'Settings'],
       ...(features.has('vendor_mgmt') || features.has('inventory') || features.has('floor_plan') ? [['import', 'Import data'] as [string, string]] : []), ['help', 'Help']] },
   ]
@@ -419,6 +423,7 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
       {tab === 'messages' && <OwnerMessages type="market" id={m.id} name={m.name} />}
       {tab === 'help' && <OwnerHelp type="market" id={m.id} />}
       {tab === 'invoices' && <OwnerInvoices type="market" id={m.id} />}
+      {tab === 'books' && <AccountingExport marketId={m.id} marketName={m.name} />}
       {tab === 'ads' && <AdRequest type="market" ownerId={m.id} ownerName={m.name} />}
       {tab === 'billing' && <Subscribe kind="market" email={session?.user.email} acct={m} onChange={onChange} />}
     </div>
