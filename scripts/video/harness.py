@@ -75,7 +75,7 @@ def handler(store, rpc, user, features, roles, access):
         if req.post_data:
             try: post = json.loads(req.post_data)
             except ValueError: post = None
-        status, body, headers = 200, [], {}
+        status, body, headers = 200, [], {'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range'}
         if '/auth/v1/' in path:
             body = sess['user'] if path.endswith('/user') else sess
             if path.endswith('/logout'): return await route.fulfill(status=204, body='')

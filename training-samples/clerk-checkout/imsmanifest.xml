@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="TR_CLERK_CHECKOUT" version="1.0"
+  xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
+  xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <metadata><schema>ADL SCORM</schema><schemaversion>1.2</schemaversion></metadata>
+  <organizations default="ORG">
+    <organization identifier="ORG">
+      <title>Ringing Up a Sale, Start to Finish</title>
+      <item identifier="ITEM_1" identifierref="RES_1"><title>Ringing Up a Sale, Start to Finish</title><adlcp:masteryscore>80</adlcp:masteryscore></item>
+    </organization>
+  </organizations>
+  <resources>
+    <resource identifier="RES_1" type="webcontent" adlcp:scormtype="sco" href="index.html">
+      <file href="index.html"/><file href="content.js"/><file href="course.js"/><file href="course.css"/><file href="ringing-up-a-sale-poster.jpg"/><file href="ringing-up-a-sale.mp4"/>
+    </resource>
+  </resources>
+</manifest>

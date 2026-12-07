@@ -13,7 +13,7 @@ SEGMENTS = [
      "This walkthrough shows a clerk ringing up a sale from start to finish: scanning tags, adding an item with no tag, using rewards, taking cash or card, and printing a receipt."),
     ('open', 'Start', 'Open <b>Checkout</b>. On a register, sign in with your PIN first; the page works the same either way.',
      "Open Checkout. On a register tablet, sign in with your PIN first. The checkout page works the same either way."),
-    ('scan', 'Scan tags', 'Scan the tag\'s barcode, or type the tag number like <b>RR-0041</b> and press <b>Add</b>. The item, vendor and price come from the tag.',
+    ('scan', 'Scan tags', 'Scan the tag\'s barcode, or type the tag number like <b>12-1-0041</b> and press <b>Add</b>. The item, vendor and price come from the tag.',
      "Scan the barcode on the item's tag, or type the tag number and press Add. The item, the vendor and the price all come from the tag, so every sale is credited to the right booth."),
     ('markdown', 'Scan tags', 'Items on a <b>markdown</b> show the percent off, and the discount is filled in for you.',
      "If the vendor has the item on a markdown, the cart shows the percent off and fills in the discount for you."),
@@ -37,12 +37,12 @@ SEGMENTS = [
      "That's the whole sale. Scan every tag, pick the vendor for anything without one, and complete card sales only after the reader approves."),
 ]
 
-ITEM_MD = {'BJ-0047': 20}
+ITEM_MD = {'8-1-0047': 20}
 
 
 def seed(s):
     seed_market(s, with_sales=False)
-    s.add('vm_items', market_id=M, vendor_id=V['TC'], sku='TC-0052', title='Lionel train set, 1950s', description=None, category='Toys', price_cents=19500, quantity=1,
+    s.add('vm_items', market_id=M, vendor_id=V['TC'], sku='7-1-0052', title='Lionel train set, 1950s', description=None, category='Toys', price_cents=19500, quantity=1,
           consignment=False, taxable=True, status='sold', created_at=NOW(), sold_at=NOW())
 
 
@@ -93,15 +93,15 @@ async def scene(r):
         await r.point(pg.get_by_role('heading', name='Checkout'), .6)
         await r.point(scan, .4)
     async with r.seg('scan'):
-        await add_tag('RR-0041'); await add_tag('TC-0044')
+        await add_tag('12-1-0041'); await add_tag('7-1-0044')
         await r.point(pg.locator('tr', has_text='Tonka'), .3)
     async with r.seg('markdown'):
-        await add_tag('BJ-0047')
+        await add_tag('8-1-0047')
         await r.point(pg.locator('tr', has_text='markdown'), .6)
     async with r.seg('notag'):
         form = pg.locator('form', has_text='Item without a tag')
         await r.scroll_to(form, 300)
-        await r.pick(form.get_by_label('Vendor'), label="GL · Granny's Linen Closet")
+        await r.pick(form.get_by_label('Vendor'), label="3-1 · Granny's Linen Closet")
         await r.type(form.get_by_label('Description'), 'Crocheted doily set', 55)
         await r.type(form.get_by_label('Price ($)'), '12', 150)
         await r.click(form.get_by_role('button', name='Add to cart'))
@@ -126,13 +126,13 @@ async def scene(r):
         await r.point(pg.get_by_role('button', name='New sale'), .5)
     async with r.seg('card'):
         await r.click(pg.get_by_role('button', name='New sale')); await r.wait(.5)
-        await add_tag('SB-0049')
+        await add_tag('15-1-0049')
         await r.click(pg.get_by_role('button', name='Card', exact=True))
         await r.point(pg.get_by_text(re.compile('Run the card on your card reader')), 1.6)
         await r.click(pg.get_by_role('button', name=re.compile('^Complete sale'))); await r.wait(1.0)
         await r.click(pg.get_by_role('button', name='New sale')); await r.wait(.4)
     async with r.seg('problem'):
-        await add_tag('TC-0052')
+        await add_tag('7-1-0052')
         await r.point(pg.get_by_text(re.compile('already sold')), .8)
     async with r.seg('void'):
         await r.point(pg.get_by_text('Your recent sales'), .8)

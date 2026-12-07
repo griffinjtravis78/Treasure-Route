@@ -16,6 +16,10 @@ COURSES = {
     'pos-splits-kpis-3a': ('TR_POS_SPLITS_KPIS_3A', 'pos-checkouts-splits-owner-kpis-m3a-scorm12.zip'),
     'storefront-inventory': ('TR_STOREFRONT_INVENTORY', 'adding-items-to-inventory-storefront-scorm12.zip'),
     'registers-pins': ('TR_REGISTERS_PINS', 'registers-pairing-and-pins-scorm12.zip'),
+    'clerk-checkout': ('TR_CLERK_CHECKOUT', 'ringing-up-a-sale-clerks-scorm12.zip'),
+    'vendor-settlements': ('TR_VENDOR_SETTLEMENTS', 'vendor-settlements-month-end-scorm12.zip'),
+    'vendors-agreements-rent': ('TR_VENDORS_AGREEMENTS_RENT', 'vendors-agreements-rent-scorm12.zip'),
+    'storefront-basics': ('TR_STOREFRONT_BASICS', 'your-storefront-in-15-minutes-scorm12.zip'),
 }
 
 INDEX = """<!DOCTYPE html>

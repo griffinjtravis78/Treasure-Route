@@ -78,14 +78,14 @@ async def scene(r):
         await r.point(pg.locator('tr', has_text='Shirley Pratt'), .8)
     async with r.seg('space'):
         await r.click_text('Spaces'); await r.wait(.5)
-        await r.point(pg.locator('tr', has_text='B-14'), .6)
+        await r.point(pg.locator('tr', has_text='14'), .6)
         await r.point(pg.get_by_text('Monthly rent roll'), .4)
     async with r.seg('agreement'):
         await r.click_text('Agreements'); await r.wait(.6)
         form = pg.locator('form', has_text='New rental agreement')
         await r.scroll_to(form, 140)
         await r.pick(form.get_by_label('Vendor'), label='Carla Nguyen')
-        await r.pick(form.get_by_label('Space'), label='B-14 ($110/mo)')
+        await r.pick(form.get_by_label('Space'), label='14 ($110/mo)')
         await r.type(form.get_by_label('Deposit ($)'), '110', 120)
         await r.type(form.get_by_label('Commission on sales (%)'), '10', 120)
         await r.type(form.get_by_label('Late fee ($)'), '15', 120)

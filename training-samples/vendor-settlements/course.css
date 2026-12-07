@@ -1,0 +1,55 @@
+:root{--teal:#0F5E5A;--teal-dark:#0A4441;--teal-soft:#E3F1EF;--coral:#E8573F;--coral-dark:#C5432D;--coral-soft:#FDECE8;--gold:#F2C14E;--ink:#1F2A30;--muted:#56636C;--line:#DCE3E2;--bg:#F7F9F8;--card:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.skip{position:absolute;left:-999px;top:0;background:var(--ink);color:#fff;padding:.5rem 1rem;z-index:9}
+.skip:focus{left:.5rem}
+header.top{background:var(--teal);color:#fff;padding:.8rem 1.2rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+header.top .brand{font-weight:700;letter-spacing:.2px}
+header.top .ctitle{opacity:.9;font-size:.95rem}
+.bar{height:6px;background:var(--teal-dark)}
+.bar span{display:block;height:100%;background:var(--gold);width:0;transition:width .3s}
+.wrap{display:grid;grid-template-columns:250px 1fr;gap:1.2rem;max-width:1100px;margin:0 auto;padding:1.2rem}
+nav.toc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.8rem;align-self:start;position:sticky;top:1rem}
+nav.toc h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:.2rem .4rem .6rem}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc button{all:unset;display:flex;gap:.5rem;width:100%;box-sizing:border-box;padding:.45rem .5rem;border-radius:8px;cursor:pointer;font-size:.92rem;color:var(--ink)}
+nav.toc button:hover{background:var(--teal-soft)}
+nav.toc button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+nav.toc button[aria-current="page"]{background:var(--teal);color:#fff}
+nav.toc .tick{width:1.1rem;flex:none;text-align:center}
+main{min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.4rem 1.6rem}
+.step{color:var(--muted);font-size:.9rem;margin:0 0 .4rem}
+h1{font-size:1.6rem;line-height:1.25;margin:.1rem 0 .6rem;color:var(--teal-dark)}
+h1:focus{outline:none}
+h2{font-size:1.2rem;margin:1.4rem 0 .4rem;color:var(--teal-dark)}
+h3{font-size:1.02rem;margin:1.1rem 0 .3rem}
+.lead{font-size:1.08rem;color:var(--muted);margin-top:0}
+table{border-collapse:collapse;width:100%;margin:.6rem 0 1rem;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:.5rem .6rem;text-align:left;vertical-align:top}
+th{background:var(--teal-soft)}
+.callout{background:var(--teal-soft);border-left:5px solid var(--teal);border-radius:8px;padding:.8rem 1rem;margin:1rem 0}
+.callout.warm{background:var(--coral-soft);border-left-color:var(--coral)}
+.term{font-weight:700;color:var(--teal-dark)}
+dl.gloss{display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:.4rem 1rem;margin:.6rem 0}
+dl.gloss dt{font-weight:700;color:var(--teal-dark)}
+dl.gloss dd{margin:0}
+.gsearch{width:100%;padding:.6rem .8rem;border:1px solid var(--line);border-radius:10px;font:inherit;margin:.4rem 0 .8rem}
+details.try{border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem;margin:1rem 0;background:#fffdf6}
+details.try summary{cursor:pointer;font-weight:700;color:var(--coral-dark)}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem;margin:0 0 1rem}
+legend{font-weight:700;padding:0 .3rem}
+label.opt{display:flex;gap:.5rem;align-items:flex-start;padding:.3rem .2rem;cursor:pointer}
+label.opt input{margin-top:.3rem}
+.fb{margin:.4rem 0 0;font-size:.93rem}
+.ok{color:#17703a;font-weight:700}
+.bad{color:var(--coral-dark);font-weight:700}
+.row{display:flex;justify-content:space-between;gap:.8rem;margin-top:1rem}
+button.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:.65rem 1.2rem;background:var(--coral);color:#fff;cursor:pointer}
+button.btn:hover{background:var(--coral-dark)}
+button.btn.secondary{background:#fff;color:var(--teal-dark);border:1px solid var(--line)}
+button.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.result{font-size:1.05rem;margin:1rem 0 0}
+@media (max-width:760px){table{display:block;overflow-x:auto}.wrap{grid-template-columns:1fr}nav.toc{position:static}dl.gloss{grid-template-columns:1fr}}
+@media print{nav.toc,.row,header.top,.bar{display:none}.wrap{display:block}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
