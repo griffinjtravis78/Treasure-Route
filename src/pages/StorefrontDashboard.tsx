@@ -12,6 +12,7 @@ import PricingGuide from '../components/PricingGuide'
 import { VendorRepairs } from '../components/Facilities'
 import ErpInventory from '../components/ErpInventory'
 import { useFeatures } from '../lib/features'
+import Social from '../components/Social'
 import { isPaused } from '../components/Subscribe'
 import { Msg } from '../components/ui'
 import { useApp } from '../lib/state'
@@ -73,6 +74,11 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
   useEffect(() => {
     if (!features.has('inventory')) { setVrec(null); return }
     supabase.rpc('my_vendor_records').then(({ data }) => setVrec(((data ?? []) as { id: string; market_id: string; vendor_code: string; markdown_mode: 'none' | 'market' | 'own'; audits_on: boolean; pricing_on?: boolean; facilities_on?: boolean }[]).find((r) => r.market_id === s.market_id) ?? null))
+  }, [features.features.join(), s.market_id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [socialOn, setSocialOn] = useState(false)
+  useEffect(() => {
+    if (!features.has('social')) { setSocialOn(false); return }
+    supabase.rpc('market_module_on', { p_market_id: s.market_id, p_key: 'social' }).then(({ data }) => setSocialOn(!!data))
   }, [features.features.join(), s.market_id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [f, setF] = useState({ name: s.name, booth_number: s.booth_number ?? '', description: s.description ?? '' })
   const [cats, setCats] = useState<number[]>([])
@@ -143,6 +149,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
     { key: 'today', label: 'Today', icon: '☀️', tabs: [['overview', 'Today']] },
     { key: 'items', label: 'Items & Deals', icon: '🏷️', tabs: [['items', `Items (${products.length}/50)`], ['offers', 'Sales & discounts'], ...(vrec ? [['tagged', 'Tagged items'] as [string, string]] : []), ...(vrec?.pricing_on ? [['pricing', 'Pricing guide'] as [string, string]] : [])] },
     { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad']] },
+    ...(socialOn ? [{ key: 'social', label: 'Social', icon: '📣', tabs: [['so_compose', 'Create post'], ['so_calendar', 'Calendar']] as [string, string][] }] : []),
     { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices'], ...(features.has('vendor_mgmt') ? [['myrent', 'Rent & agreement'] as [string, string]] : [])] },
     { key: 'setup', label: 'My booth', icon: '⚙️', tabs: [['profile', 'Profile'], ...(vrec?.audits_on ? [['booth', 'Audits & markdowns'] as [string, string]] : []), ...(vrec?.facilities_on ? [['repairs', 'Report a problem'] as [string, string]] : []), ['help', 'Help']] },
   ]
@@ -256,6 +263,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
       {tab === 'booth' && vrec?.audits_on && <VendorBooth marketId={s.market_id} marketName={market?.name} vendorId={vrec.id} mode={vrec.markdown_mode} />}
       {tab === 'myrent' && features.has('vendor_mgmt') && <VendorSelf marketId={s.market_id} marketName={market?.name} />}
       {tab === 'invoices' && <OwnerInvoices type="storefront" id={s.id} />}
+      {tab.startsWith('so_') && socialOn && <Social scope="storefront" ownerId={s.id} marketId={s.market_id} ownerName={s.name} boothNumber={s.booth_number} city={market?.city} marketName={market?.name} tab={tab} onTab={setTab} />}
       {tab === 'ads' && <AdRequest type="storefront" ownerId={s.id} ownerName={s.name} />}
       {tab === 'billing' && <Subscribe kind="storefront" email={session?.user.email} acct={s} onChange={onChange} />}
     </div>

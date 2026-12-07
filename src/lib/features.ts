@@ -54,5 +54,6 @@ export const MODULES: { key: string; label: string; icon: string; core?: boolean
   { key: 'rewards', label: 'Gift cards & loyalty', icon: '🎁', levels: { view: 'See gift cards and members', edit: 'Sell and add money to gift cards, add members', manage: 'Also void cards, adjust points and set the rewards program' } },
   { key: 'staffing', label: 'Schedule & time clock', icon: '🗓️', levels: { view: 'See the full schedule and everyone\'s hours', edit: 'Build and publish the schedule', manage: 'Also fix punches, approve time and export hours' } },
   { key: 'vendor_mgmt', label: 'Vendor management', icon: '📋', levels: { view: 'See vendors, agreements, rent and documents', edit: 'Change them and post rent', manage: 'Also delete vendors' } },
+  { key: 'social', label: 'Social media', icon: '📣', levels: { view: 'See the post calendar', edit: 'Write, schedule and post for the Market', manage: 'Also approve posts vendors send in' } },
   { key: 'floor_plan', label: 'Floor plan', icon: '🗺️', levels: { view: 'See the floor plan', edit: 'Draw and change the floor plan' } },
 ]

@@ -28,6 +28,7 @@ import { isPaused } from '../components/Subscribe'
 import { Msg } from '../components/ui'
 import { PILOT_STATES } from '../lib/config'
 import { useApp } from '../lib/state'
+import Social from '../components/Social'
 import { errText, supabase, type Game, type Hours, type Market, type Storefront } from '../lib/supabase'
 import { DAYS, shortDate } from '../lib/util'
 
@@ -107,9 +108,10 @@ function StaffMarket({ a }: { a: MarketAccess }) {
   if (lv('rewards')) SPACES.push({ key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['rw_cards', 'Gift cards'], ['rw_members', 'Rewards']] })
   if (lv('facilities')) SPACES.push({ key: 'facilities', label: 'Facilities', icon: '🛠️', tabs: [['fac_wo', 'Work orders'], ['fac_util', 'Utilities'], ['fac_comp', 'Inspections & permits']] })
   if (lv('staffing')) SPACES.push({ key: 'staff', label: 'Staff', icon: '🗓️', tabs: [['st_schedule', 'Schedule'], ['st_time', 'Time clock'], ['st_sheets', 'Timesheets']] })
+  if (lv('social')) SPACES.push({ key: 'social', label: 'Social', icon: '📣', tabs: [['so_compose', 'Create post'], ['so_calendar', 'Calendar'], ...(lv('social', 'manage') ? [['so_vendors', 'Vendor posts'] as [string, string]] : [])] })
   if (lv('checkout', 'manage') || lv('vendor_mgmt', 'manage')) SPACES.push({ key: 'money', label: 'Books', icon: '📒', tabs: [['books', 'Accounting export']] })
   const levelWord = (k: string) => ({ view: 'View', edit: 'Edit', manage: 'Manage' } as Record<string, string>)[a.modules[k] ?? ''] ?? ''
-  const LABEL: Record<string, string> = { redeem: 'Coupons & prizes', games: 'Booth Bingo', checkout: 'Checkout', inventory: 'Inventory & tags', holds: 'Holds & layaway', audits: 'Audits & markdowns', staffing: 'Schedule & time clock', rewards: 'Gift cards & loyalty', gate: 'Gate & snack bar', intake: 'Estate intake', pricing: 'Pricing guide', facilities: 'Facilities', vendor_mgmt: 'Vendor management', floor_plan: 'Floor plan' }
+  const LABEL: Record<string, string> = { redeem: 'Coupons & prizes', games: 'Booth Bingo', checkout: 'Checkout', inventory: 'Inventory & tags', holds: 'Holds & layaway', audits: 'Audits & markdowns', staffing: 'Schedule & time clock', rewards: 'Gift cards & loyalty', gate: 'Gate & snack bar', intake: 'Estate intake', pricing: 'Pricing guide', facilities: 'Facilities', vendor_mgmt: 'Vendor management', floor_plan: 'Floor plan', social: 'Social media' }
 
   return (
     <div className="card">
@@ -133,6 +135,7 @@ function StaffMarket({ a }: { a: MarketAccess }) {
       {tab === 'erp_inventory' && <ErpInventory marketId={a.market_id} />}
       {['erp_sales', 'erp_settle', 'erp_settings'].includes(tab) && <ErpSales marketId={a.market_id} marketName={a.name} tab={tab} />}
       {tab === 'books' && (lv('checkout', 'manage') || lv('vendor_mgmt', 'manage')) && <AccountingExport marketId={a.market_id} marketName={a.name} />}
+      {tab.startsWith('so_') && lv('social') && <Social scope="market" ownerId={a.market_id} marketId={a.market_id} ownerName={a.name} city={a.city} marketName={a.name} level={a.modules.social === 'manage' ? 'manage' : a.modules.social === 'edit' ? 'edit' : 'view'} tab={tab} onTab={setTab} />}
       {tab === 'erp_holds' && <Holds marketId={a.market_id} marketName={a.name} level={a.modules.holds ?? 'none'} checkoutLevel={a.modules.checkout} />}
       {tab.startsWith('vm_') && <VendorManagement marketId={a.market_id} marketName={a.name} tab={tab} booths={booths} />}
       {tab === 'floor' && <FloorPlanner marketId={a.market_id} />}
@@ -191,6 +194,7 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
   const features = { has: (k: string) => !!access?.modules[k] }
   const [games, setGames] = useState<Game[]>([])
   const [openTickets, setOpenTickets] = useState(0)
+  const [social, setSocial] = useState({ due: 0, waiting: 0 })
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
 
@@ -206,6 +210,10 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
       .order('window_start').then(({ data }) => setGames((data ?? []) as Game[]))
     supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('market_id', m.id).eq('status', 'waiting_on_owner')
       .then(({ count }) => setOpenTickets(count ?? 0))
+    Promise.all([
+      supabase.from('social_posts').select('id', { count: 'exact', head: true }).eq('market_id', m.id).eq('scope', 'market').eq('status', 'scheduled').lte('scheduled_for', new Date(Date.now() + 2 * 36e5).toISOString()),
+      supabase.from('social_posts').select('id', { count: 'exact', head: true }).eq('market_id', m.id).eq('scope', 'storefront').eq('share_status', 'submitted'),
+    ]).then(([a, b]) => setSocial({ due: a.count ?? 0, waiting: b.count ?? 0 }))
     const base = (h.data ?? []) as Hours[]
     setHours(DAYS.map((_, d) => base.find((x) => x.day === d) ?? { market_id: m.id, day: d, open_time: '09:00', close_time: '17:00', closed: false }))
     setCodes((c.data ?? []) as Code[]); setBooths((b.data ?? []) as Storefront[]); setPriv((p.data ?? []) as Private[]); setStats(s.data ?? {})
@@ -266,6 +274,7 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
   if (features.has('gate')) SPACES.splice(2, 0, { key: 'gate', label: 'Gate & snack bar', icon: '🎟️', tabs: [['gate_gate', 'Gate'], ['gate_snack', 'Snack bar'], ['gate_day', 'Day totals'], ['gate_prices', 'Prices']] })
   if (features.has('facilities')) SPACES.splice(SPACES.length - 1, 0, { key: 'facilities', label: 'Facilities', icon: '🛠️', tabs: [['fac_wo', 'Work orders'], ['fac_util', 'Utilities'], ['fac_comp', 'Inspections & permits']] })
   if (features.has('staffing')) SPACES.splice(SPACES.length - 1, 0, { key: 'staff', label: 'Staff', icon: '🗓️', tabs: [['st_schedule', 'Schedule'], ['st_time', 'Time clock'], ['st_sheets', 'Timesheets']] })
+  if (features.has('social')) SPACES.splice(SPACES.length - 1, 0, { key: 'social', label: 'Social', icon: '📣', tabs: [['so_compose', 'Create post'], ['so_calendar', 'Calendar'], ['so_vendors', 'Vendor posts']] })
   if (features.has('vendor_mgmt')) SPACES.splice(2, 0, { key: 'vm', label: 'Vendor management', icon: '📋',
     tabs: [['vm_vendors', 'Vendors'], ['vm_spaces', 'Spaces'], ['vm_agreements', 'Agreements'], ['vm_rent', 'Rent & ledger'], ['vm_docs', 'Documents']] })
   const active = booths.filter((b) => b.status === 'active')
@@ -275,6 +284,8 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
   const todos: Todo[] = [
     ...(m.status === 'pending' ? [{ text: 'Your Market is waiting for Treasure Route approval. Finish your profile and hours meanwhile.', action: { label: 'Profile', tab: 'profile' }, tone: 'warn' as const }] : []),
     ...(isPaused(m.subscription_status) ? [{ text: 'Your subscription needs attention. Shoppers cannot see your Market until it is paid.', action: { label: 'Subscription', tab: 'billing' }, tone: 'warn' as const }] : []),
+    ...(social.due ? [{ text: `${social.due} social post${social.due > 1 ? 's are' : ' is'} due to post now.`, action: { label: 'Calendar', tab: 'so_calendar' }, tone: 'warn' as const }] : []),
+    ...(social.waiting ? [{ text: `${social.waiting} vendor post${social.waiting > 1 ? 's are' : ' is'} waiting for your approval.`, action: { label: 'Vendor posts', tab: 'so_vendors' } }] : []),
     ...(openTickets ? [{ text: `Treasure Route answered ${openTickets} help request${openTickets > 1 ? 's' : ''} and is waiting on you.`, action: { label: 'Help', tab: 'help' }, tone: 'warn' as const }] : []),
     ...(todayGame ? [{ text: todayGame.status === 'live' ? 'Booth Bingo is live right now.' : todayGame.status === 'paused' ? 'Booth Bingo is paused.' : `Booth Bingo starts ${new Date(todayGame.window_start!).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Press Start when you open.`, action: { label: 'Booth Bingo', tab: 'games' } }] : []),
     ...(games.some((g) => g.status === 'scheduled' && !g.prize_gift_id) ? [{ text: 'A scheduled Booth Bingo game is waiting for Treasure Route to assign a prize.', action: { label: 'Booth Bingo', tab: 'games' } }] : []),
@@ -424,6 +435,7 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
       {tab === 'help' && <OwnerHelp type="market" id={m.id} />}
       {tab === 'invoices' && <OwnerInvoices type="market" id={m.id} />}
       {tab === 'books' && <AccountingExport marketId={m.id} marketName={m.name} />}
+      {tab.startsWith('so_') && features.has('social') && <Social scope="market" ownerId={m.id} marketId={m.id} ownerName={m.name} city={m.city} marketName={m.name} level="manage" tab={tab} onTab={setTab} />}
       {tab === 'ads' && <AdRequest type="market" ownerId={m.id} ownerName={m.name} />}
       {tab === 'billing' && <Subscribe kind="market" email={session?.user.email} acct={m} onChange={onChange} />}
     </div>
