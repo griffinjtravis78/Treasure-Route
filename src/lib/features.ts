@@ -47,6 +47,7 @@ export const MODULES: { key: string; label: string; icon: string; core?: boolean
   { key: 'inventory', label: 'Inventory & tags', icon: '🏷️', levels: { view: 'Look up items and vendors', edit: 'Add, edit and print tags', manage: 'Also add and edit vendors' } },
   { key: 'holds', label: 'Holds & layaway', icon: '🛍️', levels: { view: 'See holds and layaways', edit: 'Start holds, take payments; finish them with Checkout: Edit', manage: 'Also cancel paid holds, refund, and set the rules' } },
   { key: 'audits', label: 'Audits & markdowns', icon: '🔍', levels: { view: 'See audits, schedules and aging inventory', edit: 'Audit booths, close follow-ups, set a vendor\'s markdowns at their request', manage: 'Also the Market markdown schedule and deleting audits' } },
+  { key: 'pricing', label: 'Pricing guide', icon: '💲', levels: { view: 'Look up prices, categories and benchmarks', manage: 'Also choose whether vendors can use it' } },
   { key: 'intake', label: 'Estate intake', icon: '📦', levels: { view: 'See lots, offers and results', edit: 'Log lots, estimate, price and put items on the floor', manage: 'Also pay sellers' } },
   { key: 'gate', label: 'Gate & snack bar', icon: '🎟️', levels: { view: 'See the day\'s totals and headcount', edit: 'Work the gate and snack bar registers', manage: 'Also set prices and void sales' } },
   { key: 'rewards', label: 'Gift cards & loyalty', icon: '🎁', levels: { view: 'See gift cards and members', edit: 'Sell and add money to gift cards, add members', manage: 'Also void cards, adjust points and set the rewards program' } },

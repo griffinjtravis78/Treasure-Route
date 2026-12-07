@@ -3,6 +3,7 @@ import { errText, supabase } from '../lib/supabase'
 import { atLeast, type Level } from '../lib/features'
 import { money, shortDate } from '../lib/util'
 import { Msg } from './ui'
+import { priceSummary, type PriceResult } from './PricingGuide'
 
 type Lot = { id: string; market_id: string; lot_number: string; source: string; seller_name: string; seller_phone: string | null; seller_email: string | null; seller_address: string | null
   id_checked: boolean; id_type: string | null; status: string; consign_seller_pct: number; pickup_on: string | null; notes: string | null; created_at: string
@@ -101,6 +102,11 @@ function LotDetail({ lot, canEdit, canManage, ok, fail, load, onPrint }: { lot: 
   const blank = { description: '', category: '', qty: '1', condition: '', low: '', high: '', deal: 'buy', offer: '', price: '' }
   const [f, setF] = useState(blank)
   const [pay, setPay] = useState<{ amount: string; method: string; check: string; id: boolean; idType: string } | null>(null)
+  const [check, setCheck] = useState<string | null>(null)
+  async function priceCheck() {
+    const { data, error } = await supabase.rpc('price_search', { p_market_id: lot.market_id, p_query: f.description, p_category: null })
+    setCheck(error ? 'The pricing guide is not on for you here.' : priceSummary(data as PriceResult))
+  }
   const items = lot.vm_intake_items.slice().sort((a, b) => a.description.localeCompare(b.description))
   const offer = items.filter((i) => i.deal === 'buy').reduce((t, i) => t + i.offer_cents, 0)
   const paid = lot.vm_intake_payments.reduce((t, p) => t + p.amount_cents, 0)
@@ -161,7 +167,9 @@ function LotDetail({ lot, canEdit, canManage, ok, fail, load, onPrint }: { lot: 
           {f.deal === 'buy' && <label style={{ flex: '0 1 90px' }}>Offer $<input type="number" min={0} step="0.01" value={f.offer} onChange={(e) => setF({ ...f, offer: e.target.value })} /></label>}
           {f.deal !== 'decline' && <label style={{ flex: '0 1 90px' }}>Tag $<input type="number" min={0} step="0.01" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></label>}
           <button type="submit" className="secondary">Add</button>
+          <button type="button" className="ghost" disabled={f.description.trim().length < 3} onClick={priceCheck}>Price check</button>
         </form>)}
+      {check && <p className="small" style={{ margin: 0 }}>💲 {check}</p>}
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <div className="small">Estimated value {dollars(estLow)}–{dollars(estHigh)} · <strong>Offer {dollars(offer)}</strong> for bought items{offer && estLow ? ` (${Math.round(offer / estLow * 100)}% of low estimate)` : ''} · paid {dollars(paid)}</div>
       </div>
