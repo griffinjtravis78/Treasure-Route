@@ -86,5 +86,22 @@ Deno.serve(async (req) => {
       [`Hello ${esc(acct.name ?? '')},`, `Your Treasure Route invoice for <strong>${amount}</strong> is due <strong>${due}</strong>.`, 'Questions about this invoice? Just reply to this email.'],
       { label: 'View invoice', url: `${SITE}/#/invoice/${inv.id}` })))
   }
+  // A Market owner added someone to their team by email: invite them to sign in (or sign up) with that address.
+  if (body.kind === 'team_invite') {
+    const { data: s } = await db.from('market_staff').select('id, email, name, title, market_id, user_id').eq('id', body.id ?? '').maybeSingle()
+    if (!s) return json({ error: 'Team member not found' }, 404)
+    const { data: m } = await db.from('markets').select('name, city, owner_id').eq('id', s.market_id).maybeSingle()
+    if (!m || (m.owner_id !== user.id && !isAdmin)) return json({ error: 'Only the Market owner can send invitations' }, 403)
+    if (!s.email) return json({ sent: false, reason: 'no_email' })
+    const { data: o } = await db.from('profiles').select('first_name, last_name').eq('id', m.owner_id).maybeSingle()
+    const who = [o?.first_name, o?.last_name].filter(Boolean).join(' ') || 'The owner'
+    return json(await send(HELP_FROM, s.email, `${m.name} added you to their team on Treasure Route`, page(`You're on the ${m.name} team`,
+      [`Hello ${esc(s.name ?? '')},`.replace(' ,', ','),
+       `${esc(who)} added you to the team at <strong>${esc(m.name)}</strong>${m.city ? ` in ${esc(m.city)}` : ''}${s.title ? ` as <strong>${esc(s.title)}</strong>` : ''}.`,
+       `Sign in to Treasure Route with <strong>${esc(s.email)}</strong>. New to Treasure Route? Create a free account with that same email and confirm it. Then open <strong>My Market</strong> to find ${esc(m.name)} and the tools the owner gave you.`,
+       'Not expecting this? You can ignore this email.'],
+      { label: 'Sign in to Treasure Route', url: `${SITE}/#/account` })))
+  }
+
   return json({ error: 'Unknown notice' }, 400)
 })

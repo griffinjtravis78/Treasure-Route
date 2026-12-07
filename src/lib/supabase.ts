@@ -50,7 +50,7 @@ export function errText(e: unknown): string {
 }
 
 /** Ask the send-notice function to email a notice. Never blocks the app: email is a courtesy on top of the in-app record. */
-export async function notify(kind: 'ticket_reply' | 'ticket_new' | 'invoice', id: string): Promise<boolean> {
+export async function notify(kind: 'ticket_reply' | 'ticket_new' | 'invoice' | 'team_invite', id: string): Promise<boolean> {
   try {
     const { data } = await supabase.functions.invoke('send-notice', { body: { kind, id } })
     return !!(data as { sent?: boolean } | null)?.sent

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { errText, supabase } from '../lib/supabase'
+import { errText, notify, supabase } from '../lib/supabase'
+import Registers from './Registers'
 import { MODULES, type Level } from '../lib/features'
 import { shortDate } from '../lib/util'
 import { Msg } from './ui'
 
 type ModuleSetting = { key: string; name: string; description: string | null; available: boolean; enabled: boolean }
-type Member = { id: string; email: string; name: string | null; title: string | null; permissions: Partial<Record<string, Level>>; added_at: string; last_used_at: string | null; user_id: string | null }
+type Member = { id: string; email: string | null; name: string | null; pin_set_at: string | null; pin_locked_until: string | null; title: string | null; permissions: Partial<Record<string, Level>>; added_at: string; last_used_at: string | null; user_id: string | null }
 
 const LEVEL_LABEL: Record<Level, string> = { none: 'No access', view: 'View', edit: 'Edit', manage: 'Manage' }
 const PRESETS: Record<string, { label: string; perms: Partial<Record<string, Level>> }> = {
@@ -21,14 +22,16 @@ export default function TeamModules({ marketId, onChanged }: { marketId: string;
   const [mods, setMods] = useState<ModuleSetting[]>([])
   const [team, setTeam] = useState<Member[]>([])
   const [edits, setEdits] = useState<Record<string, Partial<Record<string, Level>>>>({})
-  const [f, setF] = useState({ email: '', name: '', title: '', preset: 'clerk' })
+  const [f, setF] = useState({ email: '', name: '', title: '', preset: 'clerk', how: 'email' as 'email' | 'pin' })
+  const [pinFor, setPinFor] = useState<string | null>(null)
+  const [pin, setPin] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     const [s, t] = await Promise.all([
       supabase.rpc('market_module_settings', { p_market_id: marketId }),
-      supabase.from('market_staff').select('id, email, name, title, permissions, added_at, last_used_at, user_id').eq('market_id', marketId).order('added_at'),
+      supabase.from('market_staff').select('id, email, name, title, permissions, added_at, last_used_at, user_id, pin_set_at, pin_locked_until').eq('market_id', marketId).order('added_at'),
     ])
     setMods((s.data ?? []) as ModuleSetting[]); setTeam((t.data ?? []) as Member[]); setEdits({})
   }, [marketId])
@@ -46,15 +49,40 @@ export default function TeamModules({ marketId, onChanged }: { marketId: string;
   }
   async function add(e: FormEvent) {
     e.preventDefault()
-    const { error } = await supabase.rpc('owner_save_member', { p_market_id: marketId, p_email: f.email, p_name: f.name || null, p_title: f.title || null, p_permissions: PRESETS[f.preset].perms })
+    if (f.how === 'pin') {
+      const { data, error } = await supabase.rpc('owner_add_pin_member', { p_market_id: marketId, p_name: f.name, p_title: f.title || null, p_permissions: PRESETS[f.preset].perms })
+      if (error) { fail(error); return }
+      ok(`Added ${f.name.trim()}. Now give them a PIN so they can sign in on a register.`)
+      setF({ ...f, email: '', name: '', title: '' }); await load(); setPinFor(data as string); setPin(''); return
+    }
+    const { data, error } = await supabase.rpc('owner_save_member', { p_market_id: marketId, p_email: f.email, p_name: f.name || null, p_title: f.title || null, p_permissions: PRESETS[f.preset].perms })
     if (error) { fail(error); return }
-    ok(`Added. Ask ${f.name || 'them'} to sign in to Treasure Route with ${f.email.trim().toLowerCase()} (or create a free account with it) and confirm the email. They will find your Market under My Market.`)
-    setF({ email: '', name: '', title: '', preset: f.preset }); await load()
+    const sent = await notify('team_invite', data as string)
+    const email = f.email.trim().toLowerCase()
+    ok(sent ? `Added. We emailed ${email} an invitation to sign in and find your Market under My Market.`
+      : `Added. Ask ${f.name || 'them'} to sign in to Treasure Route with ${email} (or create a free account with it) and confirm the email. They will find your Market under My Market.`)
+    setF({ ...f, email: '', name: '', title: '' }); await load()
   }
   async function save(mb: Member) {
     const perms = { ...mb.permissions, ...edits[mb.id] }
-    const { error } = await supabase.rpc('owner_save_member', { p_market_id: marketId, p_email: mb.email, p_name: mb.name, p_title: mb.title, p_permissions: perms })
+    const { error } = await supabase.rpc('owner_update_member', { p_member_id: mb.id, p_name: mb.name, p_title: mb.title, p_permissions: perms })
     if (error) fail(error); else { ok(`Saved ${mb.name || mb.email}. Changes apply the next time their screen loads.`); await load() }
+  }
+  async function savePin(e: FormEvent, mb: Member) {
+    e.preventDefault()
+    const { error } = await supabase.rpc('owner_set_pin', { p_member_id: mb.id, p_pin: pin })
+    if (error) { fail(error); return }
+    ok(`PIN saved for ${mb.name || mb.email}. Tell them in person; Treasure Route never shows it again.`); setPinFor(null); setPin(''); await load()
+  }
+  async function clearPin(mb: Member) {
+    if (!confirm(`Remove ${mb.name || mb.email}'s PIN? They can no longer sign in on a register until you set a new one.`)) return
+    const { error } = await supabase.rpc('owner_clear_pin', { p_member_id: mb.id })
+    if (error) fail(error); else { ok('PIN removed.'); await load() }
+  }
+  async function invite(mb: Member) {
+    const sent = await notify('team_invite', mb.id)
+    if (sent) ok(`Invitation emailed to ${mb.email}.`)
+    else fail('The invitation email could not be sent yet (email is not set up). Ask them to sign in with that email address.')
   }
   async function remove(mb: Member) {
     if (!confirm(`Remove ${mb.name || mb.email} from your team? They lose access to your Market right away.`)) return
@@ -101,7 +129,15 @@ export default function TeamModules({ marketId, onChanged }: { marketId: string;
               return (
                 <tr key={mb.id}>
                   <td><strong>{mb.name || mb.email}</strong>{mb.title && <div className="small">{mb.title}</div>}
-                    <div className="small muted">{mb.email}</div>
+                    <div className="small muted">{mb.email ?? 'Signs in on a register with a PIN'}</div>
+                    <div className="small">{mb.pin_set_at ? <>PIN set{mb.pin_locked_until && new Date(mb.pin_locked_until) > new Date() && <span className="pill coral">locked after wrong tries</span>}
+                      {' '}<button type="button" className="link" onClick={() => { setPinFor(mb.id); setPin('') }}>Change</button> · <button type="button" className="link" onClick={() => clearPin(mb)}>Remove</button></>
+                      : <button type="button" className="link" onClick={() => { setPinFor(mb.id); setPin('') }}>Set register PIN</button>}
+                      {mb.email && !mb.user_id && <> · <button type="button" className="link" onClick={() => invite(mb)}>Email invite</button></>}</div>
+                    {pinFor === mb.id && <form className="row" style={{ marginTop: '.3rem', flexWrap: 'nowrap' }} onSubmit={(e) => savePin(e, mb)}>
+                      <input aria-label={`New PIN for ${mb.name || mb.email}`} type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4,6}" maxLength={6} required
+                        value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} placeholder="4–6 digits" style={{ width: '7rem' }} />
+                      <button type="submit">Save PIN</button><button type="button" className="ghost" onClick={() => setPinFor(null)}>Cancel</button></form>}
                     <div className="small muted">{mb.last_used_at ? `Last active ${shortDate(mb.last_used_at)}` : `Added ${shortDate(mb.added_at)}`}</div></td>
                   {MODULES.map((md) => (
                     <td key={md.key}>
@@ -125,19 +161,25 @@ export default function TeamModules({ marketId, onChanged }: { marketId: string;
         <form className="card stack" onSubmit={add}>
           <strong>Add a team member</strong>
           <div className="form-grid">
-            <label>Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-            <label>Email (their Treasure Route login)<input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+            <fieldset className="span2" style={{ border: 0, padding: 0, margin: 0 }}><legend className="small">How they sign in</legend>
+              <label className="radio-line"><input type="radio" name="how" checked={f.how === 'email'} onChange={() => setF({ ...f, how: 'email' })} /> Their own email login (works on their phone too)</label>
+              <label className="radio-line"><input type="radio" name="how" checked={f.how === 'pin'} onChange={() => setF({ ...f, how: 'pin' })} /> PIN only, on the Market's register (no email needed)</label>
+            </fieldset>
+            <label>Name{f.how === 'pin' ? ' (shown on the register)' : ''}<input required={f.how === 'pin'} maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+            {f.how === 'email' && <label>Email (their Treasure Route login)<input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>}
             <label>Job title (optional)<input maxLength={40} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Saturday cashier" /></label>
             <label>Start with
               <select value={f.preset} onChange={(e) => setF({ ...f, preset: e.target.value })}>
                 {Object.entries(PRESETS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
               </select></label>
           </div>
-          <p className="small muted" style={{ margin: 0 }}>You can fine-tune every module for them in the table after you add them. Up to 25 people per Market.</p>
+          <p className="small muted" style={{ margin: 0 }}>You can fine-tune every module for them in the table after you add them. Anyone can also get a register PIN. Up to 25 people per Market.</p>
           <button type="submit">Add to team</button>
         </form>
       </section>
       <Msg text={msg} /><Msg text={err} kind="error" />
+      <hr className="hr" />
+      <Registers marketId={marketId} />
     </div>
   )
 }

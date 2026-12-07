@@ -28,6 +28,7 @@ import Admin from './pages/Admin'
 import Help from './pages/Help'
 import Bingo from './pages/Bingo'
 import StopsAgreement from './pages/StopsAgreement'
+import { RegisterSetup, RegisterShell } from './pages/RegisterApp'
 
 export default function App() {
   const { session, profile, unread, route } = useApp()
@@ -38,6 +39,8 @@ export default function App() {
     await supabase.auth.signOut()
     navigate('/account')
   }
+  // A paired register signs in as its own anonymous account: it only ever shows the clerk lock screen and clerk screens.
+  if (session?.user.is_anonymous) return <RegisterShell />
   return (
     <>
       <header className="topbar no-print">
@@ -82,6 +85,7 @@ export default function App() {
           <Route path="/bingo/:id" element={<Bingo />} />
           <Route path="/legal/stops-agreement" element={<StopsAgreement />} />
           <Route path="/legal/:doc" element={<Legal />} />
+          <Route path="/register" element={<RegisterSetup />} />
           <Route path="/redeem" element={<Redeem />} />
           <Route path="/redeem/:serial" element={<Redeem />} />
           <Route path="/owner/market" element={<MarketDashboard />} />
@@ -101,7 +105,7 @@ export default function App() {
       <footer className="footer no-print">
         <SocialLinks />
         Treasure Route prototype · a Simmons &amp; Griffin Ventures division ·{' '}
-        <NavLink to="/help">Help &amp; FAQ</NavLink> · <NavLink to="/redeem">Clerk redemption</NavLink> · <NavLink to="/legal/stops-agreement">Stops gift agreement</NavLink>
+        <NavLink to="/help">Help &amp; FAQ</NavLink> · <NavLink to="/redeem">Clerk redemption</NavLink> · <NavLink to="/register">Register sign-in</NavLink> · <NavLink to="/legal/stops-agreement">Stops gift agreement</NavLink>
         <br /><NavLink to="/legal/terms">Terms</NavLink> · <NavLink to="/legal/privacy">Privacy</NavLink> · <NavLink to="/legal/rules">Game rules</NavLink>
       </footer>
     </>
