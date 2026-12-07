@@ -278,10 +278,12 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
   if (features.has('vendor_mgmt')) SPACES.splice(2, 0, { key: 'vm', label: 'Vendor management', icon: '📋',
     tabs: [['vm_vendors', 'Vendors'], ['vm_spaces', 'Spaces'], ['vm_agreements', 'Agreements'], ['vm_rent', 'Rent & ledger'], ['vm_docs', 'Documents']] })
   const active = booths.filter((b) => b.status === 'active')
+  const toCountersign = useCountersignCount(m.id, features.has('vendor_mgmt'))
   const now = Date.now()
   const fac = useFacilityTodos(m.id, features.has('facilities'))
   const todayGame = games.find((g) => g.status !== 'scheduled' || (g.window_start && new Date(g.window_start).getTime() - now < 12 * 36e5))
   const todos: Todo[] = [
+    ...(toCountersign ? [{ text: `${toCountersign} vendor${toCountersign > 1 ? 's have' : ' has'} signed a rental agreement and ${toCountersign > 1 ? 'are' : 'is'} waiting for your countersignature.`, action: { label: 'Agreements', tab: 'vm_agreements' }, tone: 'warn' as const }] : []),
     ...(m.status === 'pending' ? [{ text: 'Your Market is waiting for Treasure Route approval. Finish your profile and hours meanwhile.', action: { label: 'Profile', tab: 'profile' }, tone: 'warn' as const }] : []),
     ...(isPaused(m.subscription_status) ? [{ text: 'Your subscription needs attention. Shoppers cannot see your Market until it is paid.', action: { label: 'Subscription', tab: 'billing' }, tone: 'warn' as const }] : []),
     ...(social.due ? [{ text: `${social.due} social post${social.due > 1 ? 's are' : ' is'} due to post now.`, action: { label: 'Calendar', tab: 'so_calendar' }, tone: 'warn' as const }] : []),
@@ -461,4 +463,13 @@ function useFacilityTodos(marketId: string, on: boolean) {
     })()
   }, [marketId, on])
   return r
+}
+
+function useCountersignCount(marketId: string, on: boolean) {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    if (!on) { setN(0); return }
+    supabase.from('vm_agreement_docs').select('id', { count: 'exact', head: true }).eq('market_id', marketId).eq('status', 'vendor_signed').then(({ count }) => setN(count ?? 0))
+  }, [marketId, on])
+  return n
 }

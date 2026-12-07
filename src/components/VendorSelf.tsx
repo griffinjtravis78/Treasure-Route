@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { DOC_STATUS, device, renderAgreement, type AgreementDoc } from '../lib/agreementText'
+import { errText, supabase } from '../lib/supabase'
 import { money, shortDate } from '../lib/util'
 import { DOC_LABEL, KIND_LABEL, REDUCES, docState, type Agreement, type Doc, type Entry, type Pending } from './VendorManagement'
 
@@ -11,6 +13,12 @@ export default function VendorSelf({ marketId, marketName }: { marketId: string;
   const [ledger, setLedger] = useState<Entry[]>([])
   const [docs, setDocs] = useState<Doc[]>([])
   const [pend, setPend] = useState<Pending | null>(null)
+  const [signDocs, setSignDocs] = useState<AgreementDoc[]>([])
+  const loadDocs = useCallback(async () => {
+    const { data } = await supabase.from('vm_agreement_docs').select('*').eq('market_id', marketId).order('version', { ascending: false })
+    setSignDocs((data ?? []) as AgreementDoc[])
+  }, [marketId])
+  useEffect(() => { void loadDocs() }, [loadDocs])
   const [loaded, setLoaded] = useState(false)
   useEffect(() => {
     Promise.all([
@@ -21,7 +29,7 @@ export default function VendorSelf({ marketId, marketName }: { marketId: string;
     ]).then(([a, l, d, p]) => { setPend(((p.data ?? []) as Pending[])[0] ?? null); setAgs((a.data ?? []) as Agreement[]); setLedger((l.data ?? []) as Entry[]); setDocs((d.data ?? []) as Doc[]); setLoaded(true) })
   }, [marketId])
   if (!loaded) return null
-  if (!ags.length && !ledger.length && !docs.length && !pend)
+  if (!ags.length && !ledger.length && !docs.length && !pend && !signDocs.length)
     return <p className="muted">{marketName ?? 'Your Market'} has not set up your rental records on Treasure Route yet. Ask them to link your Storefront in their vendor list.</p>
   const bal = ledger.reduce((t, e) => t + (REDUCES.includes(e.kind) ? -e.amount_cents : e.amount_cents), 0)
   const cur = ags.find((a) => a.status === 'active')
@@ -34,6 +42,11 @@ export default function VendorSelf({ marketId, marketName }: { marketId: string;
           <div className="small" style={{ marginTop: '.2rem', color: bal - pend.net_cents > 0 ? 'var(--coral-dark)' : 'var(--teal)' }}>After settling: {bal - pend.net_cents > 0 ? `you owe ${dollars(bal - pend.net_cents)}` : bal - pend.net_cents < 0 ? `owed to you ${dollars(pend.net_cents - bal)}` : 'even'}</div></div>}
         {cur && <div className="card"><div className="small muted">Monthly rent</div><div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--teal)' }}>{dollars(cur.rent_cents)}</div><div className="small muted">due on day {cur.billing_day}</div></div>}
       </div>
+      {signDocs.filter((d) => d.status === 'sent').map((d) => <SignCard key={d.id} d={d} marketName={marketName} onSigned={loadDocs} />)}
+      {signDocs.some((d) => d.status !== 'sent') && <div className="card stack" style={{ gap: '.3rem' }}><h3 style={{ margin: 0 }}>Signed agreements</h3>
+        {signDocs.filter((d) => d.status !== 'sent').map((d) => <div key={d.id} className="row" style={{ justifyContent: 'space-between' }}>
+          <span>{d.title} · version {d.version} <span className={`pill ${DOC_STATUS[d.status].cls}`}>{d.status === 'vendor_signed' ? `Waiting for ${marketName ?? 'the Market'} to countersign` : DOC_STATUS[d.status].label}</span></span>
+          <Link className="btn ghost" to={`/agreement/${d.id}`}>View or print</Link></div>)}</div>}
       <p className="small muted" style={{ margin: 0 }}>Pay rent the way {marketName ?? 'your Market'} asks; they record payments here. Online rent payment is coming in a later version.{pend ? ` Your sales are added to your account when ${marketName ?? 'your Market'} settles with vendors; see each sale under Items & Deals → My sales.` : ''}</p>
       {ags.map((a) => <div key={a.id} className="card stack" style={{ gap: '.3rem' }}>
         <h3 style={{ margin: 0 }}>Rental agreement {a.status === 'ended' && <span className="pill grey">Ended</span>}</h3>
@@ -48,5 +61,30 @@ export default function VendorSelf({ marketId, marketName }: { marketId: string;
       {docs.length > 0 && <div className="card table-wrap"><h3 style={{ marginTop: 0 }}>Documents on file</h3><table>
         <tbody>{docs.map((d) => { const st = docState(d); return <tr key={d.id}><td>{DOC_LABEL[d.kind]}</td><td className="small">{d.expires_on ? `expires ${shortDate(d.expires_on + 'T12:00')}` : ''}</td><td><span className={`pill ${st.cls}`}>{st.label}</span></td></tr> })}</tbody></table></div>}
     </div>
+  )
+}
+
+function SignCard({ d, marketName, onSigned }: { d: AgreementDoc; marketName?: string; onSigned: () => Promise<void> }) {
+  const [agree, setAgree] = useState(false)
+  const [name, setName] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  async function sign(e: FormEvent) {
+    e.preventDefault(); setErr(null); setBusy(true)
+    const { error } = await supabase.rpc('agreement_sign_vendor', { p_doc_id: d.id, p_name: name, p_consent: agree, p_device: device() })
+    setBusy(false)
+    if (error) setErr(errText(error)); else await onSigned()
+  }
+  return (
+    <form className="card stack" onSubmit={sign} style={{ borderLeft: '4px solid var(--coral)' }}>
+      <h3 style={{ margin: 0 }}>Ready to sign: {d.title}</h3>
+      <p className="small" style={{ margin: 0 }}>{marketName ?? 'Your Market'} sent version {d.version} on {new Date(d.sent_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Read it all the way through. If anything is wrong, ask them to send a corrected version before you sign.</p>
+      <div className="agreement-doc" style={{ maxHeight: 420, overflow: 'auto' }} dangerouslySetInnerHTML={{ __html: renderAgreement(d.body) }} />
+      <label className="inline"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I have read this agreement and agree to sign it electronically. My typed name is my signature.</label>
+      <label>Your full legal name<input required minLength={3} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
+      {err && <p className="small" style={{ color: 'var(--coral-dark)', margin: 0 }}>{err}</p>}
+      <div className="row"><button type="submit" disabled={busy || !agree || name.trim().length < 3}>{busy ? 'Signing…' : 'Sign agreement'}</button>
+        <Link className="btn ghost" to={`/agreement/${d.id}`}>Open printable copy</Link></div>
+    </form>
   )
 }

@@ -76,6 +76,11 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
     if (!features.has('inventory')) { setVrec(null); return }
     supabase.rpc('my_vendor_records').then(({ data }) => setVrec(((data ?? []) as { id: string; market_id: string; vendor_code: string; markdown_mode: 'none' | 'market' | 'own'; audits_on: boolean; pricing_on?: boolean; facilities_on?: boolean }[]).find((r) => r.market_id === s.market_id) ?? null))
   }, [features.features.join(), s.market_id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [toSign, setToSign] = useState(0)
+  useEffect(() => {
+    if (!features.has('vendor_mgmt')) { setToSign(0); return }
+    supabase.from('vm_agreement_docs').select('id', { count: 'exact', head: true }).eq('market_id', s.market_id).eq('status', 'sent').then(({ count }) => setToSign(count ?? 0))
+  }, [features.features.join(), s.market_id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [socialOn, setSocialOn] = useState(false)
   useEffect(() => {
     if (!features.has('social')) { setSocialOn(false); return }
@@ -163,6 +168,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
   const today = new Date().toISOString().slice(0, 10)
   const liveOffers = offers.filter((o) => o.active && o.starts_on <= today && (!o.ends_on || o.ends_on >= today))
   const todos: Todo[] = [
+    ...(toSign ? [{ text: `${market?.name ?? 'Your Market'} sent you a rental agreement to sign.`, action: { label: 'Review and sign', tab: 'myrent' }, tone: 'warn' as const }] : []),
     ...(isPaused(s.subscription_status) ? [{ text: 'Your subscription needs attention. Shoppers cannot see your Storefront until it is paid.', action: { label: 'Subscription', tab: 'billing' }, tone: 'warn' as const }] : []),
     ...(!f.description ? [{ text: 'Add a short description so shoppers know what you sell.', action: { label: 'Profile', tab: 'profile' } }] : []),
     ...(cats.length === 0 ? [{ text: 'Pick your categories so shoppers searching for them find your booth.', action: { label: 'Profile', tab: 'profile' } }] : []),

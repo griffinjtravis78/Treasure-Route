@@ -16,6 +16,7 @@ import Follow from './pages/Follow'
 import GiftBalance from './pages/GiftBalance'
 import Legal from './pages/Legal'
 import Checkout from './pages/Checkout'
+import AgreementPrint from './pages/AgreementPrint'
 import PrintTags from './pages/PrintTags'
 import JoinLanding from './pages/JoinLanding'
 import Games from './pages/Games'
@@ -106,6 +107,7 @@ export default function App() {
           <Route path="/follow" element={<Follow />} />
           <Route path="/gift" element={<GiftBalance />} />
           <Route path="/checkout" element={<Checkout />} />
+          <Route path="/agreement/:id" element={<AgreementPrint />} />
           <Route path="/print/tags" element={<PrintTags />} />
           <Route path="/join/:kind" element={<JoinLanding />} />
           <Route path="*" element={<p>Page not found. <NavLink to="/">Back to the map</NavLink></p>} />

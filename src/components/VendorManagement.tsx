@@ -3,6 +3,7 @@ import { errText, supabase, type Storefront } from '../lib/supabase'
 import { money, shortDate } from '../lib/util'
 import { csv } from './OwnerTools'
 import { Msg } from './ui'
+import AgreementDocs from './AgreementDocs'
 
 // Vendor management v1 for a Market (the tenant). Every query is limited by the database to this Market,
 // and only works when the Market is provisioned for vendor management.
@@ -84,7 +85,7 @@ export default function VendorManagement({ marketId, marketName, tab, booths }: 
       <Msg text={msg} /><Msg text={err} kind="error" />
       {tab === 'vm_vendors' && <Vendors {...{ marketId, vendors, booths, balance, pending, docs, ok, fail, load, vName }} />}
       {tab === 'vm_spaces' && <Spaces {...{ marketId, spaces, occupied, activeAg, vName, ok, fail, load }} />}
-      {tab === 'vm_agreements' && <Agreements {...{ marketId, vendors, spaces, ags, occupied, vName, sLabel, ok, fail, load }} />}
+      {tab === 'vm_agreements' && <><AgreementDocs {...{ marketId, marketName, ags, vendors, sLabel, ok, fail }} /><Agreements {...{ marketId, vendors, spaces, ags, occupied, vName, sLabel, ok, fail, load }} /></>}
       {tab === 'vm_rent' && <Rent {...{ marketId, marketName, vendors, activeAg, ledger, balance, pending, vName, ok, fail, load }} />}
       {tab === 'vm_docs' && <Documents {...{ marketId, vendors, docs, docAlerts, vName, ok, fail, load }} />}
     </div>
@@ -228,7 +229,7 @@ function Agreements({ marketId, vendors, spaces, ags, occupied, vName, sLabel, o
       rent_cents: cents(f.rent), billing_day: f.day, deposit_cents: cents(f.deposit), commission_pct: Number(f.commission || 0), late_fee_cents: cents(f.late), terms: f.terms || null })
     if (error) return fail(error)
     await supabase.from('vm_vendors').update({ status: 'active', waitlist_since: null }).eq('id', f.vendor).in('status', ['applicant', 'waitlist'])
-    ok('Agreement added. Post its rent from Rent & ledger.'); setF(blank); await load()
+    ok('Agreement added. Prepare & send it for signature above, and post its rent from Rent & ledger.'); setF(blank); await load()
   }
   async function end(a: Agreement) {
     const on = prompt('End date (YYYY-MM-DD). The space opens up for a new vendor.', today())

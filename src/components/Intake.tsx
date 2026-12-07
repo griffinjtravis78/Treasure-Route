@@ -214,7 +214,6 @@ function OfferSheet({ lot, marketName, onClose }: { lot: Lot; marketName: string
         {cons.length > 0 && <><strong>Items taken on consignment</strong>
           <table className="small"><tbody>{cons.map((i) => <tr key={i.id}><td>{i.qty > 1 ? `${i.qty} × ` : ''}{i.description}</td><td style={{ textAlign: 'right' }}>{i.price_cents != null ? `tag ${dollars(i.price_cents)}` : ''}</td></tr>)}</tbody></table>
           <p className="small" style={{ margin: 0 }}>The seller keeps ownership until each item sells and receives {Number(lot.consign_seller_pct)}% of its sale price (before sales tax), paid with {marketName}'s regular vendor settlements. Unsold items may be picked up or will be handled as agreed with {marketName}.</p></>}
-        <p className="small muted" style={{ margin: 0 }}>This sheet is a starting template. Have your attorney review your buying and consignment terms.</p>
         <div className="row" style={{ justifyContent: 'space-between', marginTop: '1.5rem' }}><div className="small">Seller signature ____________________ Date ______</div><div className="small">For {marketName} ____________________</div></div>
       </div>
       <div className="row no-print" style={{ justifyContent: 'center' }}><button onClick={() => window.print()}>Print</button><button className="secondary" onClick={onClose}>Back</button></div>

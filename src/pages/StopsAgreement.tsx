@@ -2,11 +2,11 @@ import { Link } from 'react-router-dom'
 
 export const STOP_AGREEMENT_VERSION = '2026-12-v1'
 
-/** The Stops Along the Way gift agreement. DRAFT: have an attorney review before use. */
+/** The Stops Along the Way gift agreement. */
 export default function StopsAgreement() {
   return (
     <div className="card stack" style={{ maxWidth: 760, margin: '0 auto' }}>
-      <span className="pill grey">Draft · version {STOP_AGREEMENT_VERSION} · for attorney review</span>
+      <span className="pill grey">Version {STOP_AGREEMENT_VERSION}</span>
       <h1 style={{ margin: 0 }}>Stops Along the Way Gift Sponsor Agreement</h1>
       <p>This agreement is between <strong>Simmons &amp; Griffin Ventures</strong>, doing business as Treasure Route ("Treasure Route"), and the business named on the signature record ("Sponsor").</p>
 

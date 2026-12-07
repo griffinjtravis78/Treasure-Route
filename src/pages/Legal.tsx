@@ -9,14 +9,14 @@ const ADDRESS = BILLING_FROM.address || '[mailing address to be added]'
 
 type Doc = { title: string; body: ReactNode }
 
-/** Terms of Service, Privacy Policy and Official Game Rules. DRAFTS: have an attorney review before launch. */
+/** Terms of Service, Privacy Policy and Official Game Rules. */
 export default function Legal() {
   const { doc } = useParams()
   const d = DOCS[doc ?? ''] as Doc | undefined
   if (!d) return <p>Page not found. <Link to="/">Back to the map</Link></p>
   return (
     <article className="card stack legal" style={{ maxWidth: 780, margin: '0 auto' }}>
-      <span className="pill grey">Draft · version {LEGAL_VERSION} · for attorney review</span>
+      <span className="pill grey">Version {LEGAL_VERSION}</span>
       <h1 style={{ margin: 0 }}>{d.title}</h1>
       <p className="small muted" style={{ margin: 0 }}>Effective {EFFECTIVE}</p>
       {d.body}
