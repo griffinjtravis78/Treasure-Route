@@ -36,7 +36,8 @@ export function RegisterSetup() {
     const { error: e2 } = await supabase.rpc('register_pair', { p_code: code })
     setBusy(false)
     if (e2) sessionStorage.setItem('tr-pair-error', errText(e2))
-    window.location.hash = '#/'
+    // The register screen mounts as soon as the anonymous sign-in lands, before pairing finishes: reload so it reads the paired status.
+    window.location.hash = '#/'; window.location.reload()
   }
   return (
     <div className="card stack" style={{ maxWidth: 560, margin: '0 auto' }}>
@@ -64,7 +65,7 @@ export async function startDemoRegister(): Promise<string | null> {
   if (error) return /anonymous/i.test(error.message) ? 'The demo register needs anonymous sign-ins switched on in Supabase (Authentication → Sign In / Providers).' : errText(error)
   const { error: e2 } = await supabase.rpc('register_demo_start')
   if (e2) { await supabase.auth.signOut(); return errText(e2) }
-  window.location.hash = '#/owner/market'
+  window.location.hash = '#/owner/market'; window.location.reload()
   return null
 }
 
