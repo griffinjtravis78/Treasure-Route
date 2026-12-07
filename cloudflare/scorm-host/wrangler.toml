@@ -1,0 +1,4 @@
+name = "treasure-route-courses"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+routes = [{ pattern = "learn.mytreasureroute.com", custom_domain = true }]

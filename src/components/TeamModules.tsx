@@ -109,6 +109,14 @@ export default function TeamModules({ marketId, onChanged }: { marketId: string;
                 {s?.description && <p className="small muted" style={{ margin: 0 }}>{s.description}</p>}
               </div>)
           })}
+          {setting('training') && (
+            <div className={`card module-card ${setting('training')!.available ? 'on' : ''}`}>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong><span aria-hidden="true">🎓</span> Training</strong>
+                <span className="pill muted" title="Treasure Route turns Training on for Markets">{setting('training')!.available ? 'Managed by Treasure Route' : 'Coming soon'}</span>
+              </div>
+              <p className="small muted" style={{ margin: 0 }}>Courses from Treasure Route for you, your team and your vendors. Find them under Training; see your team's progress there too.</p>
+            </div>)}
         </div>
       </section>
 

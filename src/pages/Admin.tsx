@@ -3,6 +3,7 @@ import ProvisioningAdmin from '../components/ProvisioningAdmin'
 import HelpDeskAdmin from '../components/HelpDeskAdmin'
 import BillingAdmin from '../components/BillingAdmin'
 import InvoicesAdmin from '../components/InvoicesAdmin'
+import TrainingAdmin from '../components/TrainingAdmin'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Msg } from '../components/ui'
@@ -26,13 +27,14 @@ export default function Admin() {
   const [tab, setTab] = useState('reports')
   if (!profile) return <p><Link to="/account">Sign in</Link> as an admin.</p>
   if (!profile.is_admin) return <p>Admins only.</p>
-  const TABS = [['reports', 'Reports'], ['access', 'Provisioning'], ['games', 'Games & overrides'], ['prizes', 'Prize bank'], ['ads', 'Featured ads'], ['invoices', 'Invoices'], ['billing', 'Billing & codes'], ['help', 'Help desk'], ['messages', 'Bulk messages'], ['markets', 'Markets'], ['stops', 'Stops Along the Way'], ['reviews', 'Moderation'], ['team', 'Admin team'], ['log', 'Activity log']]
+  const TABS = [['reports', 'Reports'], ['access', 'Provisioning'], ['training', 'Training'], ['games', 'Games & overrides'], ['prizes', 'Prize bank'], ['ads', 'Featured ads'], ['invoices', 'Invoices'], ['billing', 'Billing & codes'], ['help', 'Help desk'], ['messages', 'Bulk messages'], ['markets', 'Markets'], ['stops', 'Stops Along the Way'], ['reviews', 'Moderation'], ['team', 'Admin team'], ['log', 'Activity log']]
   return (
     <div className="stack">
       <h1>Company admin</h1>
       <div className="tabs">{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === 'reports' && <ReportsAdmin />}
       {tab === 'access' && <ProvisioningAdmin />}
+      {tab === 'training' && <TrainingAdmin />}
       {tab === 'games' && <GamesAdmin />}
       {tab === 'prizes' && <PrizeBankAdmin />}
       {tab === 'ads' && <AdsAdmin />}

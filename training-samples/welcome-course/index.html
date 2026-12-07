@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Welcome to Treasure Route</title><link rel="stylesheet" href="course.css"></head>
+<body><main>
+<p class="muted" id="step"></p>
+<div class="card" id="page"></div>
+<div class="row"><button class="secondary" id="back">Back</button><button id="next">Next</button></div>
+</main>
+<script>
+// A small SCORM 1.2 course: four short pages and a 3-question check. Passing is 2 of 3 (67%).
+function findAPI(w){for(var i=0;w&&i<10;i++){if(w.API)return w.API;if(w.parent===w)break;w=w.parent}return null}
+var api=findAPI(window); if(api) api.LMSInitialize("");
+var pages=[
+ "<h1>Welcome to Treasure Route</h1><p>Treasure Route helps shoppers plan Saturday routes to flea markets, thrift stores and antique malls, and gives Markets and vendors the tools to run their business.</p>",
+ "<h1>Who does what</h1><p><b>Market owners</b> run their Market: storefronts, Booth Bingo, team, and the modules Treasure Route turns on for them.</p><p><b>Market team and clerks</b> ring sales, redeem coupons and work the gate, with only the access the owner gives them.</p><p><b>Storefront owners</b> run their booth page, items and specials.</p>",
+ "<h1>Signing in at the counter</h1><p>On the Market's register, clerks tap their name and enter their own PIN. Never share your PIN. Tap <b>Lock</b> when you step away; the register also locks itself.</p>",
+ "<h1>Getting help</h1><p>Market owners and Storefront owners can open a help request from their dashboard. Treasure Route answers within one business day.</p>",
+ "quiz"];
+var qs=[["Who decides what a clerk can do?",["The clerk","The Market owner","Any vendor"],1],
+ ["What should you do when you step away from the register?",["Leave it signed in","Tap Lock","Write your PIN on a note"],1],
+ ["Where do owners ask Treasure Route for help?",["A help request in their dashboard","By text to any clerk","Nowhere"],0]];
+var i=0, loc=api?api.LMSGetValue("cmi.core.lesson_location"):""; if(loc&&!isNaN(+loc))i=Math.min(+loc,pages.length-1);
+function show(){
+ document.getElementById("step").textContent="Page "+(i+1)+" of "+pages.length;
+ document.getElementById("back").style.visibility=i?"visible":"hidden";
+ document.getElementById("next").textContent=i===pages.length-1?"Check my answers":"Next";
+ if(pages[i]==="quiz"){var h="<h1>Quick check</h1>";qs.forEach(function(q,n){h+="<p><b>"+(n+1)+". "+q[0]+"</b></p>";q[1].forEach(function(a,k){h+='<label><input type="radio" name="q'+n+'" value="'+k+'"> '+a+"</label>"})});h+='<p id="result"></p>';document.getElementById("page").innerHTML=h}
+ else document.getElementById("page").innerHTML=pages[i];
+ if(api){api.LMSSetValue("cmi.core.lesson_location",String(i));if(api.LMSGetValue("cmi.core.lesson_status")==="not attempted")api.LMSSetValue("cmi.core.lesson_status","incomplete");api.LMSCommit("")}
+}
+document.getElementById("back").onclick=function(){if(i>0){i--;show()}};
+document.getElementById("next").onclick=function(){
+ if(i<pages.length-1){i++;show();return}
+ var right=0;qs.forEach(function(q,n){var c=document.querySelector('input[name="q'+n+'"]:checked');if(c&&+c.value===q[2])right++});
+ var score=Math.round(right/qs.length*100),pass=score>=67;
+ document.getElementById("result").innerHTML=pass?'<span class="ok">Passed: '+right+" of "+qs.length+". You're done.</span>":'<span class="bad">'+right+" of "+qs.length+". Review the pages and try again.</span>";
+ if(api){api.LMSSetValue("cmi.core.score.raw",String(score));api.LMSSetValue("cmi.core.lesson_status",pass?"passed":"failed");api.LMSCommit("");if(pass)api.LMSFinish("")}
+};
+window.addEventListener("pagehide",function(){if(api){try{api.LMSCommit("");api.LMSFinish("")}catch(e){}}});
+show();
+</script></body></html>

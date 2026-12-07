@@ -8,6 +8,7 @@ import Checkout from './Checkout'
 import Redeem from './Redeem'
 import GiftBalance from './GiftBalance'
 import PrintTags from './PrintTags'
+import Training, { TrainingPlayer, useMyTrainings } from './Training'
 
 type Clerk = { id: string; name: string; title: string | null; locked: boolean; clocked_in: boolean }
 type Status = { id: string; label: string; market_id: string; market_name: string; idle_minutes: number; clock_on: boolean
@@ -185,11 +186,13 @@ function Unlocked({ st, reload }: { st: Status; reload: () => Promise<void> }) {
     return () => { evs.forEach((e) => window.removeEventListener(e, bump)); clearInterval(t) }
   }, [st.idle_minutes, lock])
   const who = st.acting!
+  const { list: trainings } = useMyTrainings()
   return (
     <Frame title={`${st.market_name} · ${st.label}`} right={<>
       <NavLink to="/owner/market">Today</NavLink>
       <NavLink to="/checkout">Checkout</NavLink>
       <NavLink to="/redeem">Coupons</NavLink>
+      {(trainings?.length ?? 0) > 0 && <NavLink to="/training">Training</NavLink>}
       <span className="pill" title={who.title ?? undefined}>{who.name}</span>
       <button type="button" className="nav-signout" onClick={lock}>Lock</button></>}>
       <Routes>
@@ -199,6 +202,8 @@ function Unlocked({ st, reload }: { st: Status; reload: () => Promise<void> }) {
         <Route path="/redeem/:serial" element={<Redeem />} />
         <Route path="/gift" element={<GiftBalance />} />
         <Route path="/print/tags" element={<PrintTags />} />
+        <Route path="/training" element={<Training />} />
+        <Route path="/training/:id" element={<TrainingPlayer />} />
         <Route path="*" element={<Navigate to="/owner/market" replace />} />
       </Routes>
       <p className="small muted no-print" style={{ textAlign: 'center', marginTop: '2rem' }}>Locks after {st.idle_minutes} idle minute{st.idle_minutes === 1 ? '' : 's'}. <Link to="/owner/market" onClick={lock}>Lock now</Link></p>
