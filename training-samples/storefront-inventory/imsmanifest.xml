@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="TR_STOREFRONT_INVENTORY" version="1.0"
+  xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
+  xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <metadata><schema>ADL SCORM</schema><schemaversion>1.2</schemaversion></metadata>
+  <organizations default="ORG">
+    <organization identifier="ORG">
+      <title>Adding Your Items to Inventory (Storefront Owners)</title>
+      <item identifier="ITEM_1" identifierref="RES_1"><title>Adding Your Items to Inventory (Storefront Owners)</title><adlcp:masteryscore>80</adlcp:masteryscore></item>
+    </organization>
+  </organizations>
+  <resources>
+    <resource identifier="RES_1" type="webcontent" adlcp:scormtype="sco" href="index.html">
+      <file href="index.html"/><file href="content.js"/><file href="course.js"/><file href="course.css"/><file href="adding-items-to-inventory.mp4"/><file href="inventory-poster.jpg"/>
+    </resource>
+  </resources>
+</manifest>
