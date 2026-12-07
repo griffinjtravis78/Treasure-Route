@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-route
 import { LogoMark, Msg } from '../components/ui'
 import { useApp } from '../lib/state'
 import { errText, supabase } from '../lib/supabase'
+import { captchaToken } from '../lib/captcha'
 import MarketDashboard from './MarketDashboard'
 import Checkout from './Checkout'
 import Redeem from './Redeem'
@@ -24,8 +25,10 @@ export function RegisterSetup() {
   const [err, setErr] = useState<string | null>(null)
   async function start(e: FormEvent) {
     e.preventDefault(); setBusy(true); setErr(null)
+    let token: string | undefined
+    try { token = await captchaToken() } catch (x) { setBusy(false); setErr(errText(x)); return }
     if (session) await supabase.auth.signOut()
-    const { error } = await supabase.auth.signInAnonymously()
+    const { error } = await supabase.auth.signInAnonymously({ options: { captchaToken: token } })
     if (error) {
       setBusy(false)
       setErr(/anonymous/i.test(error.message) ? 'Register sign-in is not switched on for Treasure Route yet. Ask Treasure Route support.' : errText(error)); return
@@ -54,8 +57,10 @@ export function RegisterSetup() {
 
 /** Account page demo button: turns this browser into the Route 66 Relics demo register, unlocked as a demo clerk. */
 export async function startDemoRegister(): Promise<string | null> {
+  let token: string | undefined
+  try { token = await captchaToken() } catch (x) { return errText(x) }
   await supabase.auth.signOut()
-  const { error } = await supabase.auth.signInAnonymously()
+  const { error } = await supabase.auth.signInAnonymously({ options: { captchaToken: token } })
   if (error) return /anonymous/i.test(error.message) ? 'The demo register needs anonymous sign-ins switched on in Supabase (Authentication → Sign In / Providers).' : errText(error)
   const { error: e2 } = await supabase.rpc('register_demo_start')
   if (e2) { await supabase.auth.signOut(); return errText(e2) }

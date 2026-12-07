@@ -5,6 +5,7 @@ import { Msg } from '../components/ui'
 import { useApp } from '../lib/state'
 import { errText, supabase } from '../lib/supabase'
 import { firstSource, track } from '../lib/track'
+import { captchaToken } from '../lib/captcha'
 
 const DEMO = [
   ['Shopper', 'shopper@treasureroute.demo'],
@@ -54,13 +55,17 @@ export default function Account() {
 
   async function signIn(e?: FormEvent, demoEmail?: string) {
     e?.preventDefault(); setErr(null)
-    const { error } = await supabase.auth.signInWithPassword({ email: demoEmail ?? email, password: demoEmail ? DEMO_PASSWORD : password })
+    let token: string | undefined
+    try { token = await captchaToken() } catch (x) { setErr(errText(x)); return }
+    const { error } = await supabase.auth.signInWithPassword({ email: demoEmail ?? email, password: demoEmail ? DEMO_PASSWORD : password, options: { captchaToken: token } })
     if (error) setErr(errText(error))
   }
   async function signUp(e: FormEvent) {
     e.preventDefault(); setErr(null)
     track('signup_started')
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + window.location.pathname, data: { first_name: f.first_name, last_name: f.last_name, app: 'treasure_route' } } })
+    let token: string | undefined
+    try { token = await captchaToken() } catch (x) { setErr(errText(x)); return }
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { captchaToken: token, emailRedirectTo: window.location.origin + window.location.pathname, data: { first_name: f.first_name, last_name: f.last_name, app: 'treasure_route' } } })
     if (error) { setErr(errText(error)); return }
     track('signup_done')
     if (!data.session) { setMsg('Check your email to confirm your account, then sign in.'); return }
@@ -110,7 +115,9 @@ export default function Account() {
             <button type="submit">{mode === 'in' ? 'Sign in' : 'Create free account'}</button>
             {mode === 'in' && <button type="button" className="ghost" onClick={async () => {
               if (!email) { setErr('Type your email first.'); return }
-              await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname })
+              let token: string | undefined
+              try { token = await captchaToken() } catch (x) { setErr(errText(x)); return }
+              await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname, captchaToken: token })
               setMsg('If that email has an account, a reset link is on its way.')
             }}>Forgot password?</button>}
             <Msg text={msg} /><Msg text={err} kind="error" />
