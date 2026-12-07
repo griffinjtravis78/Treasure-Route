@@ -37,7 +37,20 @@ FLOOR = {
                 ['Tier 3: Value / Destination', 'Rear corners, alcoves, and mezzanine or lower-level spaces off the main loop.',
                  '10% to 15% below base rate (for example $1.85 to $2.00 per sq. ft.). A good entry tier for new vendors, or for furniture and bulk dealers whose large pieces draw eyes from across the room.'],
             ])
-            + tip('In Treasure Route', 'Set each booth\'s tier and rate on the floor plan under Booths. Rent invoices and agreements then use the right rate automatically.')},
+            + tip('In Treasure Route', 'Go to Vendors &amp; Booths, then Floor plan, and give each booth the rate for its tier. New rental agreements start from that rate. The next page shows how.')},
+        {'title': 'Watch: set up your floor plan', 'html':
+            '<p class="lead">A 2-minute walkthrough: draw your floor, mark the entrance, and price booths in all three tiers.</p>'
+            '<video controls preload="metadata" poster="floor-plan-poster.jpg" width="100%" style="max-width:100%;border-radius:10px;background:#0D403C" aria-describedby="vt">'
+            '<source src="floor-plan-walkthrough.mp4" type="video/mp4">Your browser cannot play this video. The steps are written out below.</video>'
+            '<h2 id="vt">What the video shows</h2><ol>'
+            '<li>Open your Market dashboard, choose <strong>Vendors &amp; Booths</strong>, then the <strong>Floor plan</strong> tab.</li>'
+            '<li>Click <strong>Add your first floor</strong>. Enter a name, then the width (left to right) and depth (front to back) in feet. Each grid square is 10 feet.</li>'
+            '<li>From <strong>+ Fixture</strong>, add the entrance and drag it to the front wall. Add the main aisle and the checkout counter.</li>'
+            '<li><strong>Tier 1 Prime:</strong> click <strong>+ Space</strong>, name the booth (B-01) and drag it into the first 25 feet inside the door. Set the rate to $275 a month (10 × 10 ft at $2.75 per sq ft) and click <strong>Save</strong>. <strong>Copy to the right</strong> adds the next booth with the same size and rate.</li>'
+            '<li><strong>Tier 2 Standard:</strong> add mid-floor booths at $225 a month ($2.25 per sq ft).</li>'
+            '<li><strong>Tier 3 Value:</strong> add back-corner booths at $190 a month ($1.90 per sq ft). Click any booth to check its size, rate and status.</li>'
+            '<li>Turn on <strong>Show shoppers a booth map</strong> so treasure hunters can find every booth on your Market page.</li></ol>'
+            + tip('Tip', 'Prices in the video are examples for 10 × 10 ft booths. Start from your own base rate.')},
         {'title': 'Category mix and anchor placement', 'html':
             '<p class="lead">Design a layout that keeps shoppers browsing longer and stops vendors from competing on identical stock.</p>'
             '<h2>Part 2: The "no-cluster" category rule</h2>'

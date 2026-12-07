@@ -49,7 +49,7 @@ MANIFEST = """<?xml version="1.0" encoding="UTF-8"?>
   </organizations>
   <resources>
     <resource identifier="RES_1" type="webcontent" adlcp:scormtype="sco" href="index.html">
-      <file href="index.html"/><file href="content.js"/><file href="course.js"/><file href="course.css"/>
+      <file href="index.html"/><file href="content.js"/><file href="course.js"/><file href="course.css"/>{media}
     </resource>
   </resources>
 </manifest>
@@ -66,8 +66,9 @@ for folder, (ident, zname) in COURSES.items():
     for f in ('course.js', 'course.css'):
         shutil.copy(ENGINE / f, d / f)
     (d / 'index.html').write_text(INDEX.format(title=esc(title)), encoding='utf-8')
-    (d / 'imsmanifest.xml').write_text(MANIFEST.format(ident=ident, title=esc(title), mastery=mastery), encoding='utf-8')
+    media = sorted(f.name for f in d.iterdir() if f.suffix.lower() in ('.mp4', '.webm', '.vtt', '.png', '.jpg'))
+    (d / 'imsmanifest.xml').write_text(MANIFEST.format(ident=ident, title=esc(title), mastery=mastery, media=''.join(f'<file href="{m}"/>' for m in media)), encoding='utf-8')
     with zipfile.ZipFile(ROOT / zname, 'w', zipfile.ZIP_DEFLATED) as z:
-        for f in ('imsmanifest.xml', 'index.html', 'content.js', 'course.js', 'course.css'):
+        for f in ('imsmanifest.xml', 'index.html', 'content.js', 'course.js', 'course.css', *media):
             z.write(d / f, f)
     print(json.dumps({'course': folder, 'title': title, 'mastery': mastery, 'zip': str(ROOT / zname)}))

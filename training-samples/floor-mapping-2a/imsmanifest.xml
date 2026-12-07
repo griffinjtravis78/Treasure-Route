@@ -12,7 +12,7 @@
   </organizations>
   <resources>
     <resource identifier="RES_1" type="webcontent" adlcp:scormtype="sco" href="index.html">
-      <file href="index.html"/><file href="content.js"/><file href="course.js"/><file href="course.css"/>
+      <file href="index.html"/><file href="content.js"/><file href="course.js"/><file href="course.css"/><file href="floor-plan-poster.jpg"/><file href="floor-plan-walkthrough.mp4"/>
     </resource>
   </resources>
 </manifest>
