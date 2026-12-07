@@ -11,6 +11,7 @@ import VendorBooth from '../components/VendorBooth'
 import PricingGuide from '../components/PricingGuide'
 import { VendorRepairs } from '../components/Facilities'
 import ErpInventory from '../components/ErpInventory'
+import VendorSales from '../components/VendorSales'
 import { useFeatures } from '../lib/features'
 import Social from '../components/Social'
 import { isPaused } from '../components/Subscribe'
@@ -86,7 +87,13 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
   const [products, setProducts] = useState<Product[]>([])
   const [offers, setOffers] = useState<Offer[]>([])
   const [stats, setStats] = useState<Record<string, number | null>>({})
-  const [np, setNp] = useState({ title: '', description: '', price: '', photo_url: '' })
+  const [np, setNp] = useState({ title: '', description: '', price: '', photo_url: '', item_id: '' })
+  const [floor, setFloor] = useState<{ id: string; sku: string; title: string; description: string | null; price_cents: number }[]>([])
+  useEffect(() => {
+    if (!vrec) { setFloor([]); return }
+    supabase.from('vm_items').select('id, sku, title, description, price_cents').eq('vendor_id', vrec.id).eq('status', 'available').order('created_at', { ascending: false }).limit(500)
+      .then(({ data }) => setFloor((data ?? []) as typeof floor))
+  }, [vrec, products.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const [no, setNo] = useState({ kind: 'sale' as Offer['kind'], title: '', percent_off: 10, terms: '', ends_on: '' })
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -122,8 +129,8 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
   }
   async function addProduct(e: FormEvent) {
     e.preventDefault()
-    const { error } = await supabase.from('products').insert({ storefront_id: s.id, title: np.title, description: np.description || null, price: np.price ? Number(np.price) : null, photo_url: np.photo_url || null })
-    if (error) fail(error); else { ok('Item posted.'); setNp({ title: '', description: '', price: '', photo_url: '' }); await loadAll() }
+    const { error } = await supabase.from('products').insert({ storefront_id: s.id, title: np.title, description: np.description || null, price: np.price ? Number(np.price) : null, photo_url: np.photo_url || null, item_id: np.item_id || null })
+    if (error) fail(error); else { ok(np.item_id ? 'Item posted. It comes off your Storefront by itself when it sells at the counter.' : 'Item posted.'); setNp({ title: '', description: '', price: '', photo_url: '', item_id: '' }); await loadAll() }
   }
   async function delProduct(id: string) {
     const { error } = await supabase.from('products').delete().eq('id', id)
@@ -147,7 +154,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
   // Vendor workspaces (business plan): Today, Items, Customers, Money, My booth. Studio joins in Phase 1.
   const SPACES: Space[] = [
     { key: 'today', label: 'Today', icon: '☀️', tabs: [['overview', 'Today']] },
-    { key: 'items', label: 'Items & Deals', icon: '🏷️', tabs: [['items', `Items (${products.length}/50)`], ['offers', 'Sales & discounts'], ...(vrec ? [['tagged', 'Tagged items'] as [string, string]] : []), ...(vrec?.pricing_on ? [['pricing', 'Pricing guide'] as [string, string]] : [])] },
+    { key: 'items', label: 'Items & Deals', icon: '🏷️', tabs: [['items', `Items (${products.length}/50)`], ['offers', 'Sales & discounts'], ...(vrec ? [['tagged', 'Tagged items'] as [string, string], ['mysales', 'My sales'] as [string, string]] : []), ...(vrec?.pricing_on ? [['pricing', 'Pricing guide'] as [string, string]] : [])] },
     { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad']] },
     ...(socialOn ? [{ key: 'social', label: 'Social', icon: '📣', tabs: [['so_compose', 'Create post'], ['so_calendar', 'Calendar']] as [string, string][] }] : []),
     { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices'], ...(features.has('vendor_mgmt') ? [['myrent', 'Rent & agreement'] as [string, string]] : [])] },
@@ -216,6 +223,12 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
         <div className="stack">
           <form className="card stack" onSubmit={addProduct}>
             <h3>Post an item</h3>
+            {vrec && floor.length > 0 && <label>Is this one of your tagged items at {market?.name ?? 'the Market'}? (optional)<select value={np.item_id} onChange={(e) => {
+              const it = floor.find((x) => x.id === e.target.value)
+              setNp(it ? { ...np, item_id: it.id, title: np.title || it.title, description: np.description || (it.description ?? ''), price: String(it.price_cents / 100) } : { ...np, item_id: '' })
+            }}><option value="">Not tagged / sold elsewhere</option>
+              {floor.filter((x) => x.id === np.item_id || !products.some((p) => p.item_id === x.id)).map((x) => <option key={x.id} value={x.id}>{x.sku} · {x.title} · {money(x.price_cents / 100)}</option>)}</select>
+              <span className="small muted">Linked items come off your Storefront automatically when they sell at the counter.</span></label>}
             <div className="form-grid">
               <label>Title<input required value={np.title} onChange={(e) => setNp({ ...np, title: e.target.value })} /></label>
               <label>Price ($)<input type="number" min="0" step="0.01" value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} /></label>
@@ -226,7 +239,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
             <p className="small muted">Photo uploads from your phone come in the next version; for now paste a link.</p>
           </form>
           <div className="table-wrap"><table><thead><tr><th>Item</th><th>Price</th><th></th></tr></thead>
-            <tbody>{products.map((p) => <tr key={p.id}><td><strong>{p.title}</strong><div className="small muted">{p.description}</div></td><td>{money(p.price)}</td><td><button className="ghost" onClick={() => delProduct(p.id)}>Delete</button></td></tr>)}</tbody></table></div>
+            <tbody>{products.map((p) => <tr key={p.id}><td><strong>{p.title}</strong>{p.item_id && <span className="pill grey" style={{ marginLeft: '.4rem' }}>Tag {floor.find((x) => x.id === p.item_id)?.sku ?? 'linked'}</span>}<div className="small muted">{p.description}</div></td><td>{money(p.price)}</td><td><button className="ghost" onClick={() => delProduct(p.id)}>Delete</button></td></tr>)}</tbody></table></div>
         </div>
       )}
 
@@ -258,6 +271,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
       {tab === 'messages' && <OwnerMessages type="storefront" id={s.id} name={s.name} />}
       {tab === 'help' && <OwnerHelp type="storefront" id={s.id} />}
       {tab === 'tagged' && vrec && <div className="stack"><p className="small muted" style={{ margin: 0 }}>Items you tag here ring up at {market?.name}'s counter, and each sale is credited to your account. Your vendor code is <strong>{vrec.vendor_code}</strong>.</p><ErpInventory marketId={s.market_id} vendorId={vrec.id} vendorCode={vrec.vendor_code} /></div>}
+      {tab === 'mysales' && vrec && <VendorSales marketId={s.market_id} marketName={market?.name} />}
       {tab === 'repairs' && vrec?.facilities_on && <VendorRepairs vendorId={vrec.id} />}
       {tab === 'pricing' && vrec?.pricing_on && <PricingGuide marketId={s.market_id} vendorView />}
       {tab === 'booth' && vrec?.audits_on && <VendorBooth marketId={s.market_id} marketName={market?.name} vendorId={vrec.id} mode={vrec.markdown_mode} />}

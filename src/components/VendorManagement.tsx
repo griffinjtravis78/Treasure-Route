@@ -13,6 +13,12 @@ type Space = { id: string; label: string; kind: string; size: string | null; mon
 export type Agreement = { id: string; vendor_id: string; space_id: string | null; start_on: string; end_on: string | null; rent_cents: number; billing_day: number
   deposit_cents: number; commission_pct: number; late_fee_cents: number; status: 'active' | 'ended'; terms: string | null }
 export type Entry = { id: string; vendor_id: string; agreement_id: string | null; entry_on: string; kind: string; amount_cents: number; method: string | null; period: string | null; memo: string | null }
+/** Sales rung up at the counter that have not been settled with the vendor yet. */
+export type Pending = { vendor_id: string; lines: number; gross_cents: number; commission_pct: number; commission_cents: number; net_cents: number; last_sale: string | null }
+export async function loadPending(marketId: string) {
+  const { data } = await supabase.rpc('vm_pending_sales', { p_market_id: marketId })
+  return new Map(((data ?? []) as Pending[]).map((p) => [p.vendor_id, p]))
+}
 export type Doc = { id: string; vendor_id: string; kind: string; reference: string | null; expires_on: string | null; notes: string | null }
 
 const dollars = (c: number) => money(c / 100)
@@ -38,23 +44,25 @@ export default function VendorManagement({ marketId, marketName, tab, booths }: 
   const [ags, setAgs] = useState<Agreement[]>([])
   const [ledger, setLedger] = useState<Entry[]>([])
   const [docs, setDocs] = useState<Doc[]>([])
+  const [pending, setPending] = useState<Map<string, Pending>>(new Map())
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const ok = (t: string) => { setErr(null); setMsg(t) }
   const fail = (e: unknown) => { setMsg(null); setErr(errText(e)) }
 
   const load = useCallback(async () => {
-    const [v, s, a, l, d] = await Promise.all([
+    const [v, s, a, l, d, p] = await Promise.all([
       supabase.from('vm_vendors').select('*').eq('market_id', marketId).order('name'),
       supabase.from('vm_spaces').select('*').eq('market_id', marketId).order('label'),
       supabase.from('vm_agreements').select('*').eq('market_id', marketId).order('start_on', { ascending: false }),
       supabase.from('vm_ledger').select('*').eq('market_id', marketId).order('entry_on', { ascending: false }).order('created_at', { ascending: false }).limit(1000),
       supabase.from('vm_documents').select('*').eq('market_id', marketId).order('expires_on', { nullsFirst: false }),
+      loadPending(marketId),
     ])
     const e = v.error ?? s.error ?? a.error ?? l.error ?? d.error
     if (e) fail(e)
     setVendors((v.data ?? []) as VmVendor[]); setSpaces((s.data ?? []) as Space[]); setAgs((a.data ?? []) as Agreement[])
-    setLedger((l.data ?? []) as Entry[]); setDocs((d.data ?? []) as Doc[])
+    setLedger((l.data ?? []) as Entry[]); setDocs((d.data ?? []) as Doc[]); setPending(p)
   }, [marketId])
   useEffect(() => { void load() }, [load])
   useEffect(() => { setMsg(null); setErr(null) }, [tab])
@@ -74,10 +82,10 @@ export default function VendorManagement({ marketId, marketName, tab, booths }: 
     <div className="stack">
       <p className="small muted" style={{ margin: 0 }}><span className="pill grey">Pilot</span> Vendor management for {marketName}: vendors and waitlist, spaces, rental agreements, rent and documents. Only you and Treasure Route admins can see this; each vendor sees only their own agreement, rent and documents.</p>
       <Msg text={msg} /><Msg text={err} kind="error" />
-      {tab === 'vm_vendors' && <Vendors {...{ marketId, vendors, booths, balance, docs, ok, fail, load, vName }} />}
+      {tab === 'vm_vendors' && <Vendors {...{ marketId, vendors, booths, balance, pending, docs, ok, fail, load, vName }} />}
       {tab === 'vm_spaces' && <Spaces {...{ marketId, spaces, occupied, activeAg, vName, ok, fail, load }} />}
       {tab === 'vm_agreements' && <Agreements {...{ marketId, vendors, spaces, ags, occupied, vName, sLabel, ok, fail, load }} />}
-      {tab === 'vm_rent' && <Rent {...{ marketId, marketName, vendors, activeAg, ledger, balance, vName, ok, fail, load }} />}
+      {tab === 'vm_rent' && <Rent {...{ marketId, marketName, vendors, activeAg, ledger, balance, pending, vName, ok, fail, load }} />}
       {tab === 'vm_docs' && <Documents {...{ marketId, vendors, docs, docAlerts, vName, ok, fail, load }} />}
     </div>
   )
@@ -85,7 +93,7 @@ export default function VendorManagement({ marketId, marketName, tab, booths }: 
 
 type Common = { marketId: string; ok: (t: string) => void; fail: (e: unknown) => void; load: () => Promise<void>; vName: Map<string, string> }
 
-function Vendors({ marketId, vendors, booths, balance, docs, ok, fail, load }: Common & { vendors: VmVendor[]; booths: Storefront[]; balance: Map<string, number>; docs: Doc[] }) {
+function Vendors({ marketId, vendors, booths, balance, pending, docs, ok, fail, load }: Common & { vendors: VmVendor[]; booths: Storefront[]; balance: Map<string, number>; pending: Map<string, Pending>; docs: Doc[] }) {
   const blank = { name: '', business_name: '', email: '', phone: '', status: 'active', categories: '', storefront_id: '', notes: '' }
   const [f, setF] = useState(blank)
   const [editing, setEditing] = useState<string | null>(null)
@@ -126,15 +134,16 @@ function Vendors({ marketId, vendors, booths, balance, docs, ok, fail, load }: C
       </div>
       {list.length === 0 ? <p className="muted">No vendors here yet.</p> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>Vendor</th><th>Status</th><th>Contact</th><th>On Treasure Route</th><th>Balance</th><th>Documents</th><th></th></tr></thead>
+          <thead><tr><th>Vendor</th><th>Status</th><th>Contact</th><th>On Treasure Route</th><th>Balance</th><th>Sales to settle</th><th>Documents</th><th></th></tr></thead>
           <tbody>{list.map((v) => {
-            const bal = balance.get(v.id) ?? 0, vd = docs.filter((d) => d.vendor_id === v.id)
+            const bal = balance.get(v.id) ?? 0, pend = pending.get(v.id), vd = docs.filter((d) => d.vendor_id === v.id)
             return <tr key={v.id}>
               <td><strong>{v.name}</strong>{v.business_name && <div className="small muted">{v.business_name}</div>}{v.categories && <div className="small muted">{v.categories}</div>}</td>
               <td><span className="pill grey">{STATUS_LABEL[v.status]}</span>{v.status === 'waitlist' && v.waitlist_since && <div className="small muted">since {shortDate(v.waitlist_since + 'T12:00')}</div>}</td>
               <td className="small">{v.email}{v.phone && <div>{v.phone}</div>}</td>
               <td className="small">{v.storefront_id ? `✓ ${booths.find((b) => b.id === v.storefront_id)?.name ?? 'Linked'}` : '—'}</td>
               <td style={{ color: bal > 0 ? 'var(--coral-dark)' : undefined }}>{bal ? dollars(bal) : '$0'}</td>
+              <td className="small">{pend ? <><strong>{dollars(pend.net_cents)}</strong> net<div className="muted">{pend.lines} sold · {dollars(pend.gross_cents)} less {pend.commission_pct}%</div></> : '—'}</td>
               <td className="small">{vd.length ? `${vd.length} on file` : '—'}</td>
               <td><button className="ghost" onClick={() => edit(v)}>Edit</button></td>
             </tr>
@@ -261,7 +270,7 @@ function Agreements({ marketId, vendors, spaces, ags, occupied, vName, sLabel, o
   )
 }
 
-function Rent({ marketId, marketName, vendors, activeAg, ledger, balance, vName, ok, fail, load }: Common & { marketName: string; vendors: VmVendor[]; activeAg: Agreement[]; ledger: Entry[]; balance: Map<string, number> }) {
+function Rent({ marketId, marketName, vendors, activeAg, ledger, balance, pending, vName, ok, fail, load }: Common & { marketName: string; vendors: VmVendor[]; activeAg: Agreement[]; ledger: Entry[]; balance: Map<string, number>; pending: Map<string, Pending> }) {
   const [period, setPeriod] = useState(thisMonth())
   const [f, setF] = useState({ vendor: '', kind: 'payment', amount: '', method: 'cash', on: today(), memo: '' })
   const [only, setOnly] = useState('')
@@ -277,14 +286,15 @@ function Rent({ marketId, marketName, vendors, activeAg, ledger, balance, vName,
     if (error) return fail(error)
     ok(`${KIND_LABEL[f.kind]} recorded.`); setF({ ...f, amount: '', memo: '' }); await load()
   }
-  const owing = vendors.map((v) => ({ v, b: balance.get(v.id) ?? 0 })).filter((x) => x.b !== 0).sort((a, b) => b.b - a.b)
+  const owing = vendors.map((v) => ({ v, b: balance.get(v.id) ?? 0, p: pending.get(v.id) })).filter((x) => x.b !== 0 || x.p).sort((a, b) => b.b - a.b)
+  const unsettled = [...pending.values()].reduce((t, p) => t + p.net_cents, 0)
   const shown = ledger.filter((e) => !only || e.vendor_id === only)
   const outstanding = owing.reduce((t, x) => t + Math.max(0, x.b), 0)
   const collected = ledger.filter((e) => e.kind === 'payment' && e.entry_on.startsWith(thisMonth())).reduce((t, e) => t + e.amount_cents, 0)
   return (
     <div className="stack">
       <div className="grid">
-        {[['Owed to you now', dollars(outstanding)], ['Collected this month', dollars(collected)], ['Active agreements', activeAg.length]].map(([l, v]) =>
+        {[['Owed to you now', dollars(outstanding)], ['Collected this month', dollars(collected)], ['Vendor sales to settle', dollars(unsettled)], ['Active agreements', activeAg.length]].map(([l, v]) =>
           <div key={l as string} className="card"><div className="small muted">{l}</div><div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--teal)' }}>{v}</div></div>)}
       </div>
       <div className="card row" style={{ alignItems: 'flex-end' }}>
@@ -293,9 +303,13 @@ function Rent({ marketId, marketName, vendors, activeAg, ledger, balance, vName,
         <span className="small muted" style={{ flex: '1 1 240px' }}>Adds one rent charge per active agreement, dated on its due day. Safe to press twice: a month is never charged twice.</span>
       </div>
       {owing.length > 0 && <div className="card table-wrap"><h3 style={{ marginTop: 0 }}>Balances</h3><table>
-        <thead><tr><th>Vendor</th><th>Balance</th><th></th></tr></thead>
-        <tbody>{owing.map(({ v, b }) => <tr key={v.id}><td>{vName.get(v.id)}</td><td style={{ color: b > 0 ? 'var(--coral-dark)' : 'var(--teal)' }}>{b > 0 ? dollars(b) : `You owe them ${dollars(-b)}`}</td>
-          <td><button className="ghost" onClick={() => setF({ ...f, vendor: v.id, kind: b > 0 ? 'payment' : 'payout', amount: String(Math.abs(b) / 100) })}>{b > 0 ? 'Record payment' : 'Record payout'}</button></td></tr>)}</tbody></table></div>}
+        <thead><tr><th>Vendor</th><th>Balance</th><th>Sales since last settlement</th><th>After settling</th><th></th></tr></thead>
+        <tbody>{owing.map(({ v, b, p }) => { const after = b - (p?.net_cents ?? 0); return <tr key={v.id}><td>{vName.get(v.id)}</td>
+          <td style={{ color: b > 0 ? 'var(--coral-dark)' : b < 0 ? 'var(--teal)' : undefined }}>{b > 0 ? dollars(b) : b < 0 ? `You owe them ${dollars(-b)}` : '$0'}</td>
+          <td className="small">{p ? <><strong>{dollars(p.net_cents)}</strong> to them<div className="muted">{p.lines} sold · {dollars(p.gross_cents)} less {dollars(p.commission_cents)} commission ({p.commission_pct}%)</div></> : '—'}</td>
+          <td className="small" style={{ color: after > 0 ? 'var(--coral-dark)' : 'var(--teal)' }}>{p ? (after > 0 ? `They owe ${dollars(after)}` : after < 0 ? `You owe them ${dollars(-after)}` : 'Even') : ''}</td>
+          <td>{b !== 0 && <button className="ghost" onClick={() => setF({ ...f, vendor: v.id, kind: b > 0 ? 'payment' : 'payout', amount: String(Math.abs(b) / 100) })}>{b > 0 ? 'Record payment' : 'Record payout'}</button>}</td></tr> })}</tbody></table>
+        {pending.size > 0 && <p className="small muted" style={{ margin: '.5rem 0 0' }}>Sales move into the balance when you run a settlement in Sales &amp; Inventory → Vendor settlements. Until then they show here so you can see what each vendor has coming.</p>}</div>}
       <form className="card stack" onSubmit={add}>
         <h3 style={{ margin: 0 }}>Record a payment or charge</h3>
         <div className="form-grid">

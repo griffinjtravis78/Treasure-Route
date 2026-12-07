@@ -22,7 +22,7 @@ export type Storefront = {
   id: string; market_id: string; owner_id: string | null; name: string; booth_number: string | null
   description: string | null; qr_code: string; status: string; founding: boolean; subscription_status: string; plan: string | null; past_due_since: string | null; setup_fee_due: boolean; bonus_month_pending: boolean
 }
-export type Product = { id: string; storefront_id: string; title: string; description: string | null; price: number | null; photo_url: string | null }
+export type Product = { id: string; storefront_id: string; title: string; description: string | null; price: number | null; photo_url: string | null; item_id?: string | null }
 export type Offer = {
   id: string; storefront_id: string; kind: 'sale' | 'review_discount' | 'signup_reward'; title: string
   percent_off: number; terms: string | null; starts_on: string; ends_on: string | null; active: boolean
