@@ -19,7 +19,7 @@ const dollars = (c: number) => money(c / 100)
 const cents = (s: string) => Math.round(Number(s || 0) * 100)
 const today = () => new Date().toISOString().slice(0, 10)
 const thisMonth = () => new Date().toISOString().slice(0, 7)
-export const KIND_LABEL: Record<string, string> = { rent: 'Rent', late_fee: 'Late fee', other_charge: 'Charge', payment: 'Payment', credit: 'Credit', sales_credit: 'Sales (your share)', payout: 'Payout to vendor' }
+export const KIND_LABEL: Record<string, string> = { rent: 'Rent', late_fee: 'Late fee', other_charge: 'Charge', utility: 'Utilities', payment: 'Payment', credit: 'Credit', sales_credit: 'Sales (your share)', payout: 'Payout to vendor' }
 /** Money the vendor owes goes up with charges and payouts, down with payments, credits and their share of sales. */
 export const REDUCES = ['payment', 'credit', 'sales_credit']
 export const DOC_LABEL: Record<string, string> = { sales_tax_permit: 'Sales tax permit', insurance: 'Insurance certificate', business_license: 'Business license', id: 'Photo ID', agreement: 'Signed agreement', other: 'Other' }

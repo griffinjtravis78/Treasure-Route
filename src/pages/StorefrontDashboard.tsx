@@ -9,6 +9,7 @@ import Workspaces, { type Space, type Todo } from '../components/Workspaces'
 import VendorSelf from '../components/VendorSelf'
 import VendorBooth from '../components/VendorBooth'
 import PricingGuide from '../components/PricingGuide'
+import { VendorRepairs } from '../components/Facilities'
 import ErpInventory from '../components/ErpInventory'
 import { useFeatures } from '../lib/features'
 import { isPaused } from '../components/Subscribe'
@@ -68,10 +69,10 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
   const market = dir.markets.find((m) => m.id === s.market_id)
   const [tab, setTab] = useState('overview')
   const features = useFeatures()
-  const [vrec, setVrec] = useState<{ id: string; vendor_code: string; markdown_mode: 'none' | 'market' | 'own'; audits_on: boolean; pricing_on?: boolean } | null>(null)
+  const [vrec, setVrec] = useState<{ id: string; vendor_code: string; markdown_mode: 'none' | 'market' | 'own'; audits_on: boolean; pricing_on?: boolean; facilities_on?: boolean } | null>(null)
   useEffect(() => {
     if (!features.has('inventory')) { setVrec(null); return }
-    supabase.rpc('my_vendor_records').then(({ data }) => setVrec(((data ?? []) as { id: string; market_id: string; vendor_code: string; markdown_mode: 'none' | 'market' | 'own'; audits_on: boolean; pricing_on?: boolean }[]).find((r) => r.market_id === s.market_id) ?? null))
+    supabase.rpc('my_vendor_records').then(({ data }) => setVrec(((data ?? []) as { id: string; market_id: string; vendor_code: string; markdown_mode: 'none' | 'market' | 'own'; audits_on: boolean; pricing_on?: boolean; facilities_on?: boolean }[]).find((r) => r.market_id === s.market_id) ?? null))
   }, [features.features.join(), s.market_id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [f, setF] = useState({ name: s.name, booth_number: s.booth_number ?? '', description: s.description ?? '' })
   const [cats, setCats] = useState<number[]>([])
@@ -143,7 +144,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
     { key: 'items', label: 'Items & Deals', icon: '🏷️', tabs: [['items', `Items (${products.length}/50)`], ['offers', 'Sales & discounts'], ...(vrec ? [['tagged', 'Tagged items'] as [string, string]] : []), ...(vrec?.pricing_on ? [['pricing', 'Pricing guide'] as [string, string]] : [])] },
     { key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['customers', 'Customers'], ['messages', 'Messages'], ['reports', 'Reports'], ['ads', 'Featured ad']] },
     { key: 'money', label: 'Money', icon: '💵', tabs: [['billing', 'Subscription'], ['invoices', 'Invoices'], ...(features.has('vendor_mgmt') ? [['myrent', 'Rent & agreement'] as [string, string]] : [])] },
-    { key: 'setup', label: 'My booth', icon: '⚙️', tabs: [['profile', 'Profile'], ...(vrec?.audits_on ? [['booth', 'Audits & markdowns'] as [string, string]] : []), ['help', 'Help']] },
+    { key: 'setup', label: 'My booth', icon: '⚙️', tabs: [['profile', 'Profile'], ...(vrec?.audits_on ? [['booth', 'Audits & markdowns'] as [string, string]] : []), ...(vrec?.facilities_on ? [['repairs', 'Report a problem'] as [string, string]] : []), ['help', 'Help']] },
   ]
   const today = new Date().toISOString().slice(0, 10)
   const liveOffers = offers.filter((o) => o.active && o.starts_on <= today && (!o.ends_on || o.ends_on >= today))
@@ -250,6 +251,7 @@ function Manager({ s, onChange }: { s: Storefront; onChange: () => Promise<void>
       {tab === 'messages' && <OwnerMessages type="storefront" id={s.id} name={s.name} />}
       {tab === 'help' && <OwnerHelp type="storefront" id={s.id} />}
       {tab === 'tagged' && vrec && <div className="stack"><p className="small muted" style={{ margin: 0 }}>Items you tag here ring up at {market?.name}'s counter, and each sale is credited to your account. Your vendor code is <strong>{vrec.vendor_code}</strong>.</p><ErpInventory marketId={s.market_id} vendorId={vrec.id} vendorCode={vrec.vendor_code} /></div>}
+      {tab === 'repairs' && vrec?.facilities_on && <VendorRepairs vendorId={vrec.id} />}
       {tab === 'pricing' && vrec?.pricing_on && <PricingGuide marketId={s.market_id} vendorView />}
       {tab === 'booth' && vrec?.audits_on && <VendorBooth marketId={s.market_id} marketName={market?.name} vendorId={vrec.id} mode={vrec.markdown_mode} />}
       {tab === 'myrent' && features.has('vendor_mgmt') && <VendorSelf marketId={s.market_id} marketName={market?.name} />}

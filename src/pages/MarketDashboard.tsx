@@ -18,6 +18,7 @@ import Rewards from '../components/Rewards'
 import GateRegister from '../components/GateRegister'
 import Intake from '../components/Intake'
 import PricingGuide from '../components/PricingGuide'
+import Facilities from '../components/Facilities'
 import FloorPlanner from '../components/FloorPlanner'
 import { atLeast, useMarketAccess, type MarketAccess } from '../lib/features'
 import Workspaces, { type Space, type Todo } from '../components/Workspaces'
@@ -101,9 +102,10 @@ function StaffMarket({ a }: { a: MarketAccess }) {
     ...(lv('gate') ? [['gate_day', 'Day totals'] as [string, string]] : []), ...(lv('gate', 'manage') ? [['gate_prices', 'Prices'] as [string, string]] : [])]
   if (gateTabs.length) SPACES.push({ key: 'gate', label: 'Gate & snack bar', icon: '🎟️', tabs: gateTabs })
   if (lv('rewards')) SPACES.push({ key: 'customers', label: 'Customers', icon: '🧑‍🤝‍🧑', tabs: [['rw_cards', 'Gift cards'], ['rw_members', 'Rewards']] })
+  if (lv('facilities')) SPACES.push({ key: 'facilities', label: 'Facilities', icon: '🛠️', tabs: [['fac_wo', 'Work orders'], ['fac_util', 'Utilities'], ['fac_comp', 'Inspections & permits']] })
   if (lv('staffing')) SPACES.push({ key: 'staff', label: 'Staff', icon: '🗓️', tabs: [['st_schedule', 'Schedule'], ['st_time', 'Time clock'], ['st_sheets', 'Timesheets']] })
   const levelWord = (k: string) => ({ view: 'View', edit: 'Edit', manage: 'Manage' } as Record<string, string>)[a.modules[k] ?? ''] ?? ''
-  const LABEL: Record<string, string> = { redeem: 'Coupons & prizes', games: 'Booth Bingo', checkout: 'Checkout', inventory: 'Inventory & tags', holds: 'Holds & layaway', audits: 'Audits & markdowns', staffing: 'Schedule & time clock', rewards: 'Gift cards & loyalty', gate: 'Gate & snack bar', intake: 'Estate intake', pricing: 'Pricing guide', vendor_mgmt: 'Vendor management', floor_plan: 'Floor plan' }
+  const LABEL: Record<string, string> = { redeem: 'Coupons & prizes', games: 'Booth Bingo', checkout: 'Checkout', inventory: 'Inventory & tags', holds: 'Holds & layaway', audits: 'Audits & markdowns', staffing: 'Schedule & time clock', rewards: 'Gift cards & loyalty', gate: 'Gate & snack bar', intake: 'Estate intake', pricing: 'Pricing guide', facilities: 'Facilities', vendor_mgmt: 'Vendor management', floor_plan: 'Floor plan' }
 
   return (
     <div className="card">
@@ -130,6 +132,7 @@ function StaffMarket({ a }: { a: MarketAccess }) {
       {tab.startsWith('vm_') && <VendorManagement marketId={a.market_id} marketName={a.name} tab={tab} booths={booths} />}
       {tab === 'floor' && <FloorPlanner marketId={a.market_id} />}
       {tab === 'audits' && <AuditsMarkdowns marketId={a.market_id} level={a.modules.audits ?? 'none'} />}
+      {tab.startsWith('fac_') && <Facilities marketId={a.market_id} level={a.modules.facilities ?? 'none'} tab={tab} />}
       {tab === 'erp_pricing' && <PricingGuide marketId={a.market_id} canManage={lv('pricing', 'manage')} />}
       {tab === 'erp_intake' && <Intake marketId={a.market_id} marketName={a.name} level={a.modules.intake ?? 'none'} />}
       {tab.startsWith('gate_') && <GateRegister marketId={a.market_id} marketName={a.name} level={a.modules.gate ?? 'none'} tab={tab} />}
@@ -252,11 +255,13 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
       ...(features.has('holds') ? [['erp_holds', 'Holds & layaway'] as [string, string]] : []),
       ...(features.has('checkout') ? [['erp_sales', 'Sales'], ['erp_settle', 'Vendor settlements'], ['erp_settings', 'Checkout settings']] as [string, string][] : [])] })
   if (features.has('gate')) SPACES.splice(2, 0, { key: 'gate', label: 'Gate & snack bar', icon: '🎟️', tabs: [['gate_gate', 'Gate'], ['gate_snack', 'Snack bar'], ['gate_day', 'Day totals'], ['gate_prices', 'Prices']] })
+  if (features.has('facilities')) SPACES.splice(SPACES.length - 1, 0, { key: 'facilities', label: 'Facilities', icon: '🛠️', tabs: [['fac_wo', 'Work orders'], ['fac_util', 'Utilities'], ['fac_comp', 'Inspections & permits']] })
   if (features.has('staffing')) SPACES.splice(SPACES.length - 1, 0, { key: 'staff', label: 'Staff', icon: '🗓️', tabs: [['st_schedule', 'Schedule'], ['st_time', 'Time clock'], ['st_sheets', 'Timesheets']] })
   if (features.has('vendor_mgmt')) SPACES.splice(2, 0, { key: 'vm', label: 'Vendor management', icon: '📋',
     tabs: [['vm_vendors', 'Vendors'], ['vm_spaces', 'Spaces'], ['vm_agreements', 'Agreements'], ['vm_rent', 'Rent & ledger'], ['vm_docs', 'Documents']] })
   const active = booths.filter((b) => b.status === 'active')
   const now = Date.now()
+  const fac = useFacilityTodos(m.id, features.has('facilities'))
   const todayGame = games.find((g) => g.status !== 'scheduled' || (g.window_start && new Date(g.window_start).getTime() - now < 12 * 36e5))
   const todos: Todo[] = [
     ...(m.status === 'pending' ? [{ text: 'Your Market is waiting for Treasure Route approval. Finish your profile and hours meanwhile.', action: { label: 'Profile', tab: 'profile' }, tone: 'warn' as const }] : []),
@@ -265,6 +270,8 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
     ...(todayGame ? [{ text: todayGame.status === 'live' ? 'Booth Bingo is live right now.' : todayGame.status === 'paused' ? 'Booth Bingo is paused.' : `Booth Bingo starts ${new Date(todayGame.window_start!).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Press Start when you open.`, action: { label: 'Booth Bingo', tab: 'games' } }] : []),
     ...(games.some((g) => g.status === 'scheduled' && !g.prize_gift_id) ? [{ text: 'A scheduled Booth Bingo game is waiting for Treasure Route to assign a prize.', action: { label: 'Booth Bingo', tab: 'games' } }] : []),
     ...(active.filter((b) => b.subscription_status === 'past_due').length ? [{ text: `${active.filter((b) => b.subscription_status === 'past_due').length} booth${active.filter((b) => b.subscription_status === 'past_due').length > 1 ? 's are' : ' is'} behind on payment. Their listings are hidden until they pay.`, action: { label: 'Storefronts', tab: 'vendors' } }] : []),
+    ...(fac.urgent ? [{ text: `${fac.urgent} urgent work order${fac.urgent > 1 ? 's are' : ' is'} open.`, action: { label: 'Work orders', tab: 'fac_wo' }, tone: 'warn' as const }] : []),
+    ...fac.due.map((c) => ({ text: c.days < 0 ? `${c.title} is ${-c.days} day${c.days === -1 ? '' : 's'} overdue.` : `${c.title} is due in ${c.days} day${c.days === 1 ? '' : 's'}.`, action: { label: 'Inspections & permits', tab: 'fac_comp' }, tone: c.days < 0 ? 'warn' as const : undefined })),
     ...(!f.photo_url ? [{ text: 'Add a storefront photo. Listings with a photo get more visits.', action: { label: 'Profile', tab: 'profile' } }] : []),
     ...(active.length < 8 ? [{ text: `Invite more vendors: ${active.length} of your booths are on Treasure Route. Booth Bingo needs 8.`, action: { label: 'Create a code', tab: 'vendors' } }] : []),
   ]
@@ -391,6 +398,7 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
       {tab === 'erp_inventory' && features.has('inventory') && <ErpInventory marketId={m.id} />}
       {['erp_sales', 'erp_settle', 'erp_settings'].includes(tab) && features.has('checkout') && <ErpSales marketId={m.id} marketName={m.name} tab={tab} />}
       {tab === 'audits' && features.has('audits') && <AuditsMarkdowns marketId={m.id} level="manage" />}
+      {tab.startsWith('fac_') && features.has('facilities') && <Facilities marketId={m.id} level="manage" tab={tab} />}
       {tab === 'erp_pricing' && features.has('pricing') && <PricingGuide marketId={m.id} canManage />}
       {tab === 'erp_intake' && features.has('intake') && <Intake marketId={m.id} marketName={m.name} level="manage" />}
       {tab.startsWith('gate_') && features.has('gate') && <GateRegister marketId={m.id} marketName={m.name} level="manage" tab={tab} />}
@@ -408,4 +416,25 @@ function MarketManager({ m, access, onChange }: { m: Market; access?: MarketAcce
       {tab === 'billing' && <Subscribe kind="market" email={session?.user.email} acct={m} onChange={onChange} />}
     </div>
   )
+}
+
+/** Today screen reminders: urgent work orders and inspections, licenses or permits coming due. */
+function useFacilityTodos(marketId: string, on: boolean) {
+  const [r, setR] = useState<{ urgent: number; due: { title: string; days: number }[] }>({ urgent: 0, due: [] })
+  useEffect(() => {
+    if (!on) return
+    void (async () => {
+      const [w, c] = await Promise.all([
+        supabase.from('vm_work_orders').select('id', { count: 'exact', head: true }).eq('market_id', marketId).eq('priority', 'urgent').in('status', ['open', 'in_progress', 'waiting']),
+        supabase.from('vm_compliance').select('title, due_on, remind_days, repeat_months, last_done_on').eq('market_id', marketId).order('due_on').limit(50),
+      ])
+      const today = new Date(`${new Date().toLocaleDateString('en-CA')}T12:00:00`).getTime()
+      const due = ((c.data ?? []) as { title: string; due_on: string; remind_days: number; repeat_months: number | null; last_done_on: string | null }[])
+        .filter((x) => x.repeat_months || !x.last_done_on)
+        .map((x) => ({ title: x.title, days: Math.round((new Date(`${x.due_on}T12:00:00`).getTime() - today) / 864e5), remind: x.remind_days }))
+        .filter((x) => x.days <= x.remind).slice(0, 5)
+      setR({ urgent: w.count ?? 0, due })
+    })()
+  }, [marketId, on])
+  return r
 }
